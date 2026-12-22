@@ -17,7 +17,7 @@ button.sub{background:none;border-color:var(--line);font-size:14px;min-height:44
 .home{min-height:100vh;display:grid;grid-template-rows:minmax(230px,58vh) auto}
 .home .art{position:relative;overflow:hidden;background:#0f0c0b}.home .art svg{position:absolute;inset:0;width:100%;height:100%}
 .home .art h1{position:absolute;left:max(20px,5vw);bottom:22px;font-size:clamp(42px,8vw,84px);line-height:.95}
-.home .in{padding:24px max(16px,5vw) 40px;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));max-width:1240px;align-items:start}
+.home .in>.w{grid-column:1/-1}.home .in{padding:24px max(16px,5vw) 40px;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));max-width:1240px;align-items:start}
 /* 진행자 */
 header{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;justify-content:space-between;padding:12px max(16px,2vw)}
 .clock{font-size:46px;font-variant-numeric:tabular-nums;min-width:2.6em;text-align:right}.clock.low{color:var(--red)}

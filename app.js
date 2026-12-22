@@ -86,7 +86,7 @@ function drawTeam(v, close) {
   render(`<div class="team"><header><h1 class="me">${nm(v.t)}</h1><p>${v.r ? `${v.r}라운드 · ${v.k}페이즈` : e(ZONES[T.z]) + '에서 시작'}</p><span class="clock big" id="clk"></span>${close.h ?? close}</header>${close.bar || ''}${teamStrip(v, v.t)}
   <div class="cols"><div class="stack">${map({ k: v.k, close: v.pub?.close, beasts: close.all ? null : v.pub?.M, all: close.all, allM: 1, me: T.esc ? null : T, mt: v.t, mz: v.r ? -1 : T.z, cells: cells, sel: XY[sc] ? sc : null, see: T.see?.l, zone: v.pub?.z })}<p class="sm dim">하늘색은 우리 말, ${close.all ? '나머지는 다른 조의 말과 자료의 지금 위치입니다.' : '붉은 괴생명체는 라운드를 시작할 때 공개된 위치입니다.'}</p>
   <section class="pan"><h3>우리 조 기록</h3><p style="margin-bottom:8px">일반 자료 ${mine.filter(x => x === 2).length}개, 기밀 자료 ${mine.filter(x => x === 5).length}개, 포획 ${fmt(T.cap)}점</p><div class="list">${news.map((n, i) => `<p class="${n.hot && i < 3 ? 'new' : n.hot ? '' : 'dim'}"><span class="dim sm">${n.r || '준비'}${n.r ? 'R' : ''}</span> ${e(n.m)}</p>`).join('')}</div></section></div>
-  <div class="stack"><section class="pan stack" aria-live="polite">${promptHTML(v, p)}</section><section class="pan"><h3>들은 소리</h3><div class="list">${ears.length ? ears.map(x => x.l.length ? `<div class="ear"><div class="h"><span>${nm(x.t)} 차례</span><span class="dim sm">${x.r}R</span></div>${x.l.map(q => `<div class="h"><span>연구팀(${e(q.R)}) <b>${q.a === null ? '못 들음' : q.a + '칸'}</b></span><span>괴생명체(${e(q.M)}) <b>${q.b === null ? '못 들음' : q.b + '칸'}</b></span></div>`).join('')}</div>` : `<p class="ear none dim sm">${x.r}R ${nm(x.t)} 차례: 들리지 않음</p>`).join('') : '<p class="dim">다른 조가 움직이면 소리가 난 칸까지의 거리가 나와요.</p>'}</div></section></div></div></div>`);
+  <div class="stack"><section class="pan stack" aria-live="polite">${close.panel || promptHTML(v, p)}</section><section class="pan"><h3>들은 소리</h3><div class="list">${ears.length ? ears.map(x => x.l.length ? `<div class="ear"><div class="h"><span>${nm(x.t)} 차례</span><span class="dim sm">${x.r}R</span></div>${x.l.map(q => `<div class="h"><span>연구팀(${e(q.R)}) <b>${q.a === null ? '못 들음' : q.a + '칸'}</b></span><span>괴생명체(${e(q.M)}) <b>${q.b === null ? '못 들음' : q.b + '칸'}</b></span></div>`).join('')}</div>` : `<p class="ear none dim sm">${x.r}R ${nm(x.t)} 차례: 들리지 않음</p>`).join('') : '<p class="dim">다른 조가 움직이면 소리가 난 칸까지의 거리가 나와요.</p>'}</div></section></div></div></div>`);
   const m = app.querySelector('.mapbox'), foc = T.M && p?.kind === 'beast' ? T.M : T.R || cells && Object.keys(cells)[0], key = pk + foc;
   if (m.scrollWidth > m.clientWidth) m.scrollLeft = key !== lastScroll && foc ? XY[foc].x / 1396 * m.scrollWidth - m.clientWidth / 2 : old || 0; lastScroll = key;
   onB = b => { if (b === 'ok') { if (!p || !sel) return; const a = answerOf(p); advance(p.id, a); return; }
@@ -94,42 +94,54 @@ function drawTeam(v, close) {
 }
 
 // ── 진행 ──
-function save() { store.set({ seed: H.seed, log: H.log, el: H.el, rt: H.rt, timer: H.timer, all: H.all }); }
-function start(s) {
-  H = { seed: s?.seed ?? (Math.random() * 2 ** 31 | 0), log: s?.log || [], el: s?.el || 0, rt: s?.rt || {}, tm: null, pause: false, order: [], timer: !!s?.timer, all: !!s?.all, admin: false, tool: 'R', at: 0, cell: null, msg: '' };
+function save() { store.set({ seed: H.seed, log: H.log, el: H.el, rt: H.rt, timer: H.timer, all: H.all, me: H.me, fast: H.fast }); }
+function start(s, me = s?.me ?? null) {     // me: 내가 맡은 조. null이면 여섯 조를 모두 직접 움직인다
+  H = { seed: s?.seed ?? (Math.random() * 2 ** 31 | 0), log: s?.log || [], el: s?.el || 0, rt: s?.rt || {}, tm: null, pause: false, order: [], timer: !!s?.timer, all: !!s?.all, admin: false, tool: 'R', at: 0, cell: null, msg: '', me, fast: !!s?.fast };
   mode = 'play'; rebuild(); sync();
+}
+const isBot = p => H.me !== null && p.who !== 'host' && p.who !== H.me;
+let botT = 0;
+function runBots() {                       // 컴퓨터 조의 차례를 하나씩 진행. 관리자 모드에서는 멈춘다
+  clearTimeout(botT); const p = H?.G.pending().find(isBot); if (!p || H.pause || H.admin) return;
+  const g = H, wait = p.kind === 'research' ? (H.fast ? 150 : 1300) : p.kind === 'beast' ? (H.fast ? 60 : 500) : 0;
+  botT = setTimeout(() => { if (H === g && !H.pause && !H.admin && H.G.pending().includes(p)) advance(p.id, BOT.choose(BOT.view(H.G.S, p.who), p), 1); }, wait);
 }
 function rebuild() { H.G = create(H.seed); for (const [i, v] of H.log) i ? H.G.answer(i, v) : H.G.edit(v); }
 function edit(o) { H.msg = H.G.edit(o); if (!H.msg) { H.log.push([0, o]); H.order = H.order.filter(t => !H.G.S.T[t].esc); const S = H.G.S; if (S.stage === 'end' && !H.rt.end) H.rt.end = H.el; if (!H.rt[S.r]) H.rt[S.r] = H.el; } sync(); }
-function advance(id, v) {
-  if (!H.G.answer(id, v)) return; H.log.push([id, v]); H.order = [];
+function advance(id, v, bot) {
+  if (!H.G.answer(id, v)) return; H.log.push(bot ? [id, v, 1] : [id, v]); H.order = [];
   const S = H.G.S; if (S.r && !H.rt[S.r]) H.rt[S.r] = H.el; if (S.stage === 'end' && !H.rt.end) H.rt.end = H.el;
   sync();
 }
 function sync() {                          // 지금 단계에 맞는 제한 시간
   const S = H.G.S, p = H.G.pending()[0], kind = p?.kind === 'reveal' ? 'reveal' : p?.kind === 'research' || p?.kind === 'beast' ? 'turn' : null, key = kind && `${kind}-${S.r}-${S.turn}`;
   if (!kind) H.tm = null; else if (H.tm?.key !== key) { const total = 1000 * (kind === 'reveal' ? RULES.revealSec : RULES.turnSec(S.r)); H.tm = { key, kind, left: total }; }
-  save(); draw();
+  save(); draw(); runBots();
 }
 let last = performance.now();
 setInterval(() => {
   const now = performance.now(), dt = now - last; last = now;
   if (H && mode === 'play' && !H.pause && H.G.S.stage !== 'end') {
     if (H.G.S.r) H.el += dt;
-    if (H.tm && H.timer) { H.tm.left -= dt; if (H.tm.left <= 0) { const p = H.G.pending()[0]; advance(p.id, fallback(p)); } }
+    if (H.tm && H.timer && !isBot(H.G.pending()[0])) { H.tm.left -= dt; if (H.tm.left <= 0) { const p = H.G.pending()[0]; advance(p.id, fallback(p)); } }
   }
-  const tm = H?.tm, k = document.getElementById('clk'); if (k) { k.textContent = tm && H.timer ? clock(tm.left) : ''; k.classList.toggle('low', !!tm && H.timer && tm.left < 10000); }
+  const tm = H?.tm, k = document.getElementById('clk'); if (k) { k.textContent = tm && H.timer && !isBot(H.G.pending()[0]) ? clock(tm.left) : ''; k.classList.toggle('low', !!tm && H.timer && tm.left < 10000); }
 }, 200);
 function hostPanel() {
   const S = H.G.S, p = H.G.pending()[0];
   if (S.stage === 'end') { const x = S.rank, win = x.filter(q => q.rank === 1).map(q => nm(q.t)).join(', '), T = H.rt;
     return `<h2>${win} 우승</h2><table><tr><th>순위</th><th>자료</th><th>포획</th><th>탈출</th>${x.some(q => q.adj) ? '<th>조정</th>' : ''}<th>총점</th></tr>${x.map(q => `<tr><td>${q.rank}위 ${nm(q.t)}</td><td>${q.bag}</td><td>${fmt(q.cap)}</td><td>${q.e}</td>${x.some(q => q.adj) ? `<td>${fmt(q.adj)}</td>` : ''}<td><b>${fmt(q.s)}</b></td></tr>`).join('')}</table><h3 style="margin-top:8px">걸린 시간</h3><p>본게임 <b>${clock(T.end - (T[1] || 0))}</b> </p><p class="sm dim">${Object.keys(T).filter(k => k !== 'end').map(k => `${k}R ${clock((T[+k + 1] ?? T.end) - T[k])}`).join(' · ')}</p>`; }
   if (p.kind === 'order') return `<h2>${S.k}페이즈 진행 순서</h2><p class="dim">미니게임을 하고, 빠른 조부터 차례로 누르세요.</p><div class="g3">${p.teams.map(t => btn('ord:' + t, nm(t) + (H.order.includes(t) ? `<br><span class="sm">${H.order.indexOf(t) + 1}번째</span>` : ''), '', `aria-pressed="${H.order.includes(t)}"`)).join('')}</div>${btn('ordok', '이 순서로 진행', 'go', H.order.length === p.teams.length ? '' : 'disabled')}${btn('rand', '무작위로 정하기', 'sub')}`;
+  if (p.kind === 'fight' && H.me !== null) { const u = p.a === H.me ? p.b : p.a; return `<h2>괴생명체 싸움</h2><p>${nm(u)} 괴생명체와 싸웁니다. 미니게임이 아직 정해지지 않아서 결과를 직접 고르거나 무작위로 정해요.</p>${btn('rand', '무작위로 정하기', 'go')}<div class="g2">${btn('win:' + H.me, '우리가 이김')}${btn('win:' + u, '우리가 짐')}</div>`; }
   if (p.kind === 'reveal') return `<h2>${S.r}라운드 공개</h2><p>괴생명체 위치와 점수를 확인하세요.${S.pub.close ? ' 회색 칸은 다음 라운드에 봉쇄됩니다.' : ''}${S.r >= RULES.escapeFrom ? ' 이번 라운드 끝에 A3이나 F1에 있으면 탈출합니다.' : ''}</p>${btn('next', `${nm(S.order[0])} 차례 시작`, 'go')}`;
   if (p.kind === 'fight') return `<h2>괴생명체 싸움</h2><p>${nm(p.a)}와 ${nm(p.b)}가 미니게임을 합니다. 이긴 조를 누르세요.</p><div class="g2">${btn('win:' + p.a, nm(p.a) + ' 승리', 'hot')}${btn('win:' + p.b, nm(p.b) + ' 승리', 'hot')}</div>${btn('rand', '무작위로 정하기', 'sub')}`;
 }
 function drawPlay() {
   const S = H.G.S, p = H.G.pending()[0]; if (H.admin) return drawAdmin();
+  if (H.me !== null && p) {
+    const mine = H.G.pending().some(q => q.who === H.me), last = S.T[H.me].ears.at(-1), bar = soloBar(), sound = last && last.r === S.r && !S.T[H.me].esc ? `<div class="ear"><b>방금 ${nm(last.t)} 차례</b>${last.l.length ? last.l.map(q => `<div>연구팀 ${q.a === null ? '못 들음' : q.a + '칸'}, 괴생명체 ${q.b === null ? '못 들음' : q.b + '칸'}</div>`).join('') : '<div class="dim">들린 소리 없음</div>'}</div>` : '';
+    return drawTeam(teamView(H.me), { h: '', bar, all: H.all ? { T: S.T, items: S.items } : null, panel: p.who === 'host' ? hostPanel() : mine ? '' : `${promptHTML(teamView(H.me), null)}${sound}` });
+  }
   if (p && p.who !== 'host') return drawTeam(teamView(p.who), { h: '', bar: soloBar(), all: H.all ? { T: S.T, items: S.items } : null });
   const v = teamView(0), wasOpen = [...app.querySelectorAll('details[open]')].map(d => d.id);
   render(`<header><h1>A Quiet KAIST</h1><p class="big" style="font-size:24px">${S.r} / ${RULES.rounds}라운드 · ${S.k}페이즈</p><span class="clock big" id="clk"></span></header>${soloBar()}${teamStrip(v, -1)}
@@ -138,7 +150,7 @@ function drawPlay() {
   for (const d of app.querySelectorAll('details')) d.open = wasOpen.includes(d.id);
   onB = hostB;
 }
-const soloBar = () => `<div class="bar row">${btn('soloall', H.all ? '모든 조 정보 보는 중' : '모든 조 정보 보기', 'sub', `aria-pressed="${H.all}"`)}${btn('timer', H.timer ? '제한 시간 켜짐' : '제한 시간 꺼짐', 'sub', `aria-pressed="${H.timer}"`)}${H.G.S.stage === 'setup' ? btn('rand', '스폰 모두 무작위로', 'sub') : ''}${btn('undo', '되돌리기', 'sub', H.log.length ? '' : 'disabled')}${btn('admin', '관리자 모드', 'sub')}${btn('home', '나가기', 'sub')}</div>${H.all && H.G.S.log.length ? `<p class="last sm">${H.G.S.log.slice(-3).map(l => e(l.m)).join('<br>')}</p>` : ''}`;
+const soloBar = () => `<div class="bar row">${H.me === null ? '' : btn('fast', H.fast ? '컴퓨터 빠르게' : '컴퓨터 보통 속도', 'sub', `aria-pressed="${H.fast}"`)}${btn('soloall', H.all ? '모든 조 정보 보는 중' : '모든 조 정보 보기', 'sub', `aria-pressed="${H.all}"`)}${btn('timer', H.timer ? '제한 시간 켜짐' : '제한 시간 꺼짐', 'sub', `aria-pressed="${H.timer}"`)}${H.G.S.stage === 'setup' ? (H.me === null ? btn('rand', '스폰 모두 무작위로', 'sub') : '') : ''}${btn('undo', '되돌리기', 'sub', H.log.length ? '' : 'disabled')}${btn('admin', '관리자 모드', 'sub')}${btn('home', '나가기', 'sub')}</div>${H.all && H.G.S.log.length ? `<p class="last sm">${H.G.S.log.slice(-3).map(l => e(l.m)).join('<br>')}</p>` : ''}`;
 // ── 관리자 모드 ──
 const TOOLS = { R: '연구팀 옮기기', M: '괴생명체 옮기기', spawn: '스폰 바꾸기', items: '자료 놓기' };
 const step = (label, val, dn, up) => `<div class="step"><span>${label}</span>${btn(dn, '−', '', `aria-label="${label} 줄이기"`)}<b>${val}</b>${btn(up, '+', '', `aria-label="${label} 늘리기"`)}</div>`;
@@ -170,16 +182,17 @@ const logText = () => H.G.S.log.map(l => `${l.r ? l.r + 'R' : '준비'} ${l.m}`)
 function hostB(b) {
   const [a, c, c2] = b.split(':'), p = H?.G.pending()[0], t = H?.at;
   if (H && a !== 'c' && !a.startsWith('ed')) H.msg = '';
-  if (a === 'admin') { H.admin = true;  H.was = H.pause; H.pause = true; H.at = p && p.who !== 'host' ? p.who : H.at; H.cell = null; }
-  if (a === 'adclose') { H.admin = false; H.pause = H.was; }
+  if (a === 'admin') { H.admin = true;  H.was = H.pause; H.pause = true; H.at = H.me ?? (p && p.who !== 'host' ? p.who : H.at); H.cell = null; }
+  if (a === 'adclose') { H.admin = false; H.pause = H.was; draw(); return runBots(); }
   if (a === 'adtool') H.tool = c; if (a === 'adt') { H.at = +c; if (H.tool === 'items') H.tool = 'R'; }
   if (a === 'adtime' && H.tm) { H.tm.left = +c ? H.tm.left + 1000 * c : 1000 * (H.tm.kind === 'reveal' ? RULES.revealSec : RULES.turnSec(H.G.S.r)); }
   if (a === 'c' && H.admin) { if (H.tool === 'items') H.cell = c; else return edit({ op: 'piece', t, p: H.tool, c }); }
   if (a === 'ed') return edit(JSON.parse(b.slice(3)));
   if (a === 'edi') return edit({ op: 'items', c: H.cell, n: +c, s: +c2 }); if (a === 'edb') return edit({ op: 'bag', t, n: +c, s: +c2 }); if (a === 'eda') return edit({ op: 'adj', t, v: +c });
   if (a === 'soloall') { H.all = !H.all; save(); } if (a === 'timer') { H.timer = !H.timer; if (H.tm) H.tm.left = 1000 * (H.tm.kind === 'reveal' ? RULES.revealSec : RULES.turnSec(H.G.S.r)); save(); }
-  if (a === 'home') { save(); H = null; mode = 'home'; return draw(); }
-  if (a === 'undo') { H.log.pop(); rebuild(); H.tm = null; for (const k in H.rt) if (k === 'end' ? H.G.S.stage !== 'end' : +k > H.G.S.r) delete H.rt[k]; return sync(); }
+  if (a === 'fast') { H.fast = !H.fast; save(); draw(); return runBots(); }
+  if (a === 'home') { clearTimeout(botT); save(); H = null; mode = 'home'; return draw(); }
+  if (a === 'undo') { while (H.log.length > 1 && H.log.at(-1)[2]) H.log.pop(); H.log.pop(); rebuild(); H.tm = null; for (const k in H.rt) if (k === 'end' ? H.G.S.stage !== 'end' : +k > H.G.S.r) delete H.rt[k]; return sync(); }
   if (a === 'next' && p?.kind === 'reveal') { H.pause = false; return advance(p.id, 1); }
   if (a === 'win' && p?.kind === 'fight') return advance(p.id, +c);
   if (a === 'ord') { const t = +c; H.order = H.order.includes(t) ? H.order.filter(x => x !== t) : [...H.order, t]; }
@@ -194,9 +207,10 @@ function hostB(b) {
 function drawHome() {
   const so = store.get(), win = (x, y, n, m, w = 26, h = 30) => Array.from({ length: n * m }, (_, i) => `<rect x="${x + i % n * (w + 14)}" y="${y + Math.floor(i / n) * (h + 18)}" width="${w}" height="${h}" fill="${i === 9 ? '#ffd9a0' : '#1b1614'}"/>`).join('');
   render(`<div class="home"><div class="art"><svg viewBox="0 0 1200 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="1200" height="460" fill="#15100e"/><circle cx="930" cy="96" r="46" fill="#efe3cc"/><circle cx="950" cy="84" r="42" fill="#15100e"/><path d="M0 250H140V200H330V260H520V230H700V280H1200V460H0Z" fill="#211a17"/><path d="M560 120H900V460H560Z" fill="#2b221e"/><path d="M860 120H900V460H860Z" fill="#231b18"/>${win(590, 150, 6, 5)}<path d="M0 400Q300 376 620 398T1200 388V460H0Z" fill="#3a2e27"/><path d="M496 392L830 326V430Z" fill="#ffe7b8" opacity=".22"/>${person(470, 386, '#86dcee', 1.5)}${beast(1010, 352, '#ff5a3c', '', 2.7)}</svg><h1>A Quiet<br>KAIST</h1></div>
-  <div class="in"><section class="stack"><h2>혼자 플레이</h2><p>한 사람이 여섯 조를 모두 차례대로 움직이며 룰을 시험합니다. 진행 상황은 이 브라우저에 자동으로 저장돼요.</p>${so?.log?.length ? btn('resume', '하던 게임 이어하기', 'go') + btn('start', '새 게임 시작', 'sub') : btn('start', '게임 시작', 'go')}</section>
+  <div class="in">${so?.log?.length ? `<section class="stack w"><h2>하던 게임</h2>${btn('resume', `${so.me == null ? '여섯 조 모두 직접' : `${nm(so.me)}로 컴퓨터와`} 하던 게임 이어하기`, 'go')}</section>` : ''}<section class="stack"><h2>컴퓨터와 하기</h2><p>내가 맡을 조를 고르세요. 나머지 다섯 조는 컴퓨터가 움직여요. 컴퓨터도 자기 조가 들은 소리와 공개된 정보만 보고 둡니다.</p><div class="g3">${[0, 1, 2, 3, 4, 5].map(t => btn('vs:' + t, nm(t), 'go')).join('')}</div></section>
+  <section class="stack"><h2>여섯 조 모두 직접</h2><p>한 사람이 여섯 조를 차례대로 움직이며 룰을 시험합니다.</p>${btn('start', '시작', 'go')}</section>
   <section class="stack"><h2>목표</h2><p>다른 조의 괴생명체를 피해 자료를 모으고, 13라운드부터 A3이나 F1로 탈출하세요. 일반 자료 ${RULES.normal}점, 기밀 자료 ${RULES.secret}점, 포획 ${RULES.capture}점, 탈출은 순서대로 ${RULES.escape.join(', ')}점입니다.</p></section></div></div>`);
-  onB = b => start(b === 'resume' ? so : null);
+  onB = b => b === 'resume' ? start(so) : start(null, b === 'start' ? null : +b.slice(3));
 }
 function render(h) { const f = document.activeElement?.dataset?.b, ls = [...app.querySelectorAll('.list,.log')].map(x => x.scrollTop); app.innerHTML = h; if (f) app.querySelector(`[data-b="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); app.querySelectorAll('.list,.log').forEach((x, i) => { x.scrollTop = ls[i] || 0; }); }
 function draw() { mode === 'home' ? drawHome() : drawPlay(); }

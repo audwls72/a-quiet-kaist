@@ -45,11 +45,13 @@ const AQK = (() => {
     const rnd = rngOf(seed), ri = n => Math.floor(rnd() * n), pick = a => a[ri(a.length)];
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const zones = shuffle([0, 1, 2, 3, 4, 5]);
-    const S = { r: 0, k: 1, order: [], done: [], turn: -1, stage: 'setup', pub: null, items: {}, jump: 0, log: [], rank: null, evN: 0,
-      T: zones.map(z => ({ z, R: null, M: null, spawn: null, known: null, bag: [], cap: 0, adj: 0, caps: 0, caught: 0, esc: 0, escR: 0, safe: 0, news: [], ears: [], see: null })) };
+    const S = { r: 0, k: 1, order: [], done: [], turn: -1, stage: 'setup', pub: null, items: {}, jump: 0, log: [], rank: null, evN: 0, n: 0, hist: [],
+      T: zones.map(z => ({ z, R: null, M: null, spawn: null, known: null, bag: [], cap: 0, adj: 0, caps: 0, caught: 0, esc: 0, escR: 0, safe: 0, news: [], ears: [], facts: [], see: null })) };
     const all = [0, 1, 2, 3, 4, 5], alive = () => all.filter(t => !S.T[t].esc);
     const log = m => S.log.push({ r: S.r, m });
     const tell = (t, m, hot) => S.T[t].news.push({ r: S.r, m, hot: !!hot, n: ++S.evN });
+    // 컴퓨터 조가 읽는 기록: 그 조가 화면으로 알게 되는 사실만 넣는다. n은 지금까지 시작한 차례 수
+    const fact = (t, f) => S.T[t].facts.push({ n: S.n, r: S.r, ...f });
     let pid = 0;
     const P = (who, kind, x) => ({ id: ++pid, who, kind, ...x });
 
@@ -64,7 +66,7 @@ const AQK = (() => {
     function* capture(u, by, auto, sounds) {
       const V = S.T[u], cell = V.R, each = RULES.capture / by.length; let what = '';
       for (const t of by) { S.T[t].cap += each; S.T[t].caps++; }
-      V.caught++;
+      V.caught++; for (const t of by) fact(t, { f: 'catch', u, c: cell, drop: V.bag.length > 0 }); fact(u, { f: 'caught', c: cell, drop: V.bag.length > 0 });
       if (V.bag.length) {
         const g = V.bag.splice(ri(V.bag.length), 1)[0]; (S.items[cell] ??= []).push(g); what = g === RULES.secret ? '기밀 자료' : '일반 자료';
         sounds.push(hear(u, cell, RULES.noise.drop, by));
@@ -82,6 +84,7 @@ const AQK = (() => {
       const w = (yield [P('host', 'fight', { a: t, b: u, why })])[0], l = w === t ? u : t;
       const to = (yield [P(w, 'push', { loser: l, from: S.T[l].M, cells: ADJ[S.k][S.T[l].M] })])[0];
       log(`${cell}에서 ${nm(t)}와 ${nm(u)} 괴생명체가 싸움(${why === 'meet' ? '만남' : '공격'}). ${nm(w)} 승리, ${nm(l)} 괴생명체는 ${ro(to)} 이동`);
+      fact(w, { f: 'beast', u: l, c: to }); fact(l, { f: 'beast', u: w, c: S.T[w].M });
       tell(w, `${nm(l)} 괴생명체와 싸워 이겼어요. ${ro(to)} 밀어냈어요.`, 1); tell(l, `${nm(w)} 괴생명체와 싸워 졌어요. 우리 괴생명체가 ${ro(to)} 밀려났어요.`, 1);
       S.T[l].M = to;
     }
@@ -90,19 +93,19 @@ const AQK = (() => {
     function together() {
       const now = new Set();
       for (const m of alive()) for (const r of alive()) if (m !== r && S.T[m].M && S.T[m].M === S.T[r].R) {
-        const key = `${m}-${r}-${S.T[m].M}`; now.add(key);
+        const key = `${m}-${r}-${S.T[m].M}`; now.add(key); fact(m, { f: 'team', u: r, c: S.T[m].M }); fact(r, { f: 'beast', u: m, c: S.T[m].M });
         if (!near.has(key)) { tell(m, `우리 괴생명체가 ${nm(r)} 연구팀과 ${S.T[m].M}에 같이 있어요.`, 1); tell(r, `우리 연구팀이 ${nm(m)} 괴생명체와 ${S.T[m].M}에 같이 있어요.`, 1); }
       }
       near = now;
     }
     function* turn(t) {
       const T = S.T[t], N = RULES.noise, k = S.k, d = DIST[k]; T.see = null;
-      S.turn = t; S.stage = 'turn';
+      S.turn = t; S.stage = 'turn'; S.n++;
       const at = c => opened(k).filter(v => d[T.R][v] === c);
       const a = (yield [P(t, 'research', { walk: at(1), run: at(2), cctv: CCTV.includes(T.R) })])[0];
       let loud = N[a.a]; const sounds = [];
       const deliver = () => {
-        for (const x of all) if (x !== t && !S.T[x].esc) { const l = shuffle(sounds.map(s => s[x]).filter(Boolean)); S.T[x].ears.push({ r: S.r, t, l }); }
+        for (const x of all) if (x !== t && !S.T[x].esc) { const l = shuffle(sounds.map(s => s[x]).filter(Boolean)); S.T[x].ears.push({ r: S.r, t, l, n: S.n, R: S.T[x].R, M: S.T[x].M }); }
       };
       if (a.a === 'walk' || a.a === 'run') { T.R = a.v; log(`${nm(t)} 연구팀 ${a.a === 'walk' ? '걷기' : '달리기'} → ${a.v}`); tell(t, `${ro(a.v)} ${a.a === 'walk' ? '걸었어요' : '달렸어요'}.`); }
       if (a.a === 'stay') { log(`${nm(t)} 연구팀 대기 (${T.R})`); tell(t, `${T.R}에서 대기했어요.`); }
@@ -113,16 +116,18 @@ const AQK = (() => {
       if (a.a === 'search') {
         const it = S.items[T.R];
         if (it?.length) {
-          const g = it.splice(ri(it.length), 1)[0], w = g === RULES.secret ? '기밀 자료' : '일반 자료'; T.bag.push(g);
+          const g = it.splice(ri(it.length), 1)[0], w = g === RULES.secret ? '기밀 자료' : '일반 자료'; T.bag.push(g); fact(t, { f: 'got', c: T.R });
           log(`${nm(t)} 연구팀 수색 (${T.R}): ${w} 획득`); tell(t, `${T.R}에서 ${w}(${g}점)를 찾았어요!`, 1);
         } else {
           const ds = opened(k).filter(c => S.items[c]?.length).map(c => d[T.R][c]), m = ds.length ? Math.min(...ds) : null;
           log(`${nm(t)} 연구팀 수색 (${T.R}): 자료 없음${m === null ? '' : `, 가장 가까운 자료 ${m}칸`}`);
+          fact(t, { f: 'empty', c: T.R, d: m });
           tell(t, m === null ? `${T.R}에 자료가 없어요. 맵에 남은 자료도 없어요.` : `${T.R}에 자료가 없어요. 가장 가까운 자료까지 ${m}칸이에요.`, 1);
         }
       }
       if (a.a === 'cctv') {
         T.see = { z: a.z, r: S.r, l: alive().filter(u => u !== t).flatMap(u => [['R', S.T[u].R], ['M', S.T[u].M]].filter(q => zoneOf(q[1]) === a.z).map(q => ({ u, p: q[0], c: q[1] }))) };
+        fact(t, { f: 'cctv', z: a.z, l: T.see.l });
         const txt = T.see.l.map(q => `${nm(q.u)} ${q.p === 'R' ? '연구팀' : '괴생명체'} ${q.c}`).join(', ') || '다른 조의 말이 없어요';
         log(`${nm(t)} 연구팀 CCTV (${T.R}): ${ZONES[a.z]} 확인`); tell(t, `CCTV ${ZONES[a.z]}: ${txt}.`, 1);
       }
@@ -134,6 +139,7 @@ const AQK = (() => {
       if (moved) sounds.push(hear(t, T.M, N.beastMove));
       if (b.b === 'attack') {
         const hit = alive().filter(u => u !== t && S.T[u].R === b.v && S.T[u].safe < S.r), foe = alive().some(u => u !== t && S.T[u].M === b.v);
+        if (!hit.length) fact(t, { f: 'miss', c: b.v });
         if (!hit.length) tell(t, `${eul(b.v)} 공격했어요. 잡힌 연구팀은 없어요.${foe ? '' : ' 괴생명체도 없어요.'}`, 1);
         for (const u of hit) yield* capture(u, [t], false, sounds);
         deliver(); yield* battle(t, b.v, 'attack');
@@ -174,7 +180,7 @@ const AQK = (() => {
         if (first && r < RULES.lowScoreFirstFrom) { S.stage = 'order'; S.order = (yield [P('host', 'order', { teams: alive() })])[0]; log(`진행 순서: ${S.order.map(nm).join(' → ')}`); }
         S.order = S.order.filter(t => !S.T[t].esc);
         if (r >= RULES.lowScoreFirstFrom) { S.order = S.order.map((t, i) => [t, i]).sort((a, b) => score(S.T[a[0]]) - score(S.T[b[0]]) || a[1] - b[1]).map(a => a[0]); log(`진행 순서(점수 낮은 조부터): ${S.order.map(nm).join(' → ')}`); }
-        publish();
+        publish(); S.hist.push({ n: S.n, r, k, order: S.order.slice(), M: S.pub.M, z: S.pub.z });
         S.stage = 'reveal'; yield [P('host', 'reveal', {})];
         for (let t; (t = S.order.find(x => !S.T[x].esc && !S.done.includes(x))) !== undefined;) { try { yield* turn(t); } catch (e) { if (e !== SKIP) throw e; } S.done.push(t); }
         S.turn = -1; S.stage = 'judge';
