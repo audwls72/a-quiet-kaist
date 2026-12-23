@@ -19,7 +19,7 @@ const AQK = (() => {
   const CLOSE = { 2: 'A8 B8 B9 C8 D8 E8 E9 F8'.split(' '), 3: 'A7 B5 B6 B7 C7 D7 E5 E6 E7 F7'.split(' '), 4: 'A5 A6 B4 C5 C6 D5 D6 E4 F5 F6'.split(' ') };
   const EXITS = ['A3', 'F1'], CCTV = ['A4', 'F4'];
   const CENTER = ['A6', 'B4', 'C3', 'D2', 'E4', 'F5'];   // 괴생명체가 시작하는 구역 가운데 칸 (ZONES 순서). 구역 안 다른 칸까지의 거리 합이 가장 작은 칸
-  const VERSION = 2;                                     // 시작 배치 룰. 1은 괴생명체도 스폰 지점에서 시작하던 때. 저장된 판은 만들 때의 번호로 재생한다
+  const VERSION = 3;                                     // 룰 번호. 저장된 판은 만들 때의 번호로 재생한다. 1: 괴생명체도 스폰 지점에서 시작, 2: 탐지가 거리만 알려 줌
   const ids = NODES.map(n => n.id), zoneOf = c => 'ABCDEF'.indexOf(c[0]);
   const closedAt = {}; for (const k in CLOSE) for (const c of CLOSE[k]) closedAt[c] = +k;
   const isOpen = (c, k) => !closedAt[c] || k < closedAt[c];
@@ -48,7 +48,7 @@ const AQK = (() => {
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const zones = shuffle([0, 1, 2, 3, 4, 5]);
     const S = { v, r: 0, k: 1, order: [], done: [], turn: -1, stage: 'setup', pub: null, items: {}, jump: 0, log: [], rank: null, evN: 0, n: 0, hist: [],
-      T: zones.map(z => ({ z, R: null, M: v > 1 ? CENTER[z] : null, spawn: null, known: null, bag: [], cap: 0, adj: 0, caps: 0, caught: 0, esc: 0, escR: 0, safe: 0, news: [], ears: [], facts: [], see: null })) };
+      T: zones.map(z => ({ z, R: null, M: v > 1 ? CENTER[z] : null, spawn: null, known: null, bag: [], cap: 0, adj: 0, caps: 0, caught: 0, esc: 0, escR: 0, safe: 0, news: [], ears: [], facts: [], found: [], see: null })) };
     const all = [0, 1, 2, 3, 4, 5], alive = () => all.filter(t => !S.T[t].esc);
     const log = m => S.log.push({ r: S.r, m });
     const tell = (t, m, hot) => S.T[t].news.push({ r: S.r, m, hot: !!hot, n: ++S.evN });
@@ -116,6 +116,7 @@ const AQK = (() => {
         if (by.length) { sounds.push(hear(t, T.R, loud)); yield* capture(t, by, true, sounds); deliver(); together(); return; }
       }
       if (a.a === 'search') {
+        T.found = T.found.filter(f => f.c !== T.R);
         const it = S.items[T.R];
         if (it?.length) {
           const g = it.splice(ri(it.length), 1)[0], w = g === RULES.secret ? '기밀 자료' : '일반 자료'; T.bag.push(g); fact(t, { f: 'got', c: T.R });
@@ -124,10 +125,12 @@ const AQK = (() => {
           log(`${nm(t)} 연구팀 수색 (${T.R}): 자료 없음`); fact(t, { f: 'empty', c: T.R }); tell(t, `${T.R}에 자료가 없어요.`, 1);
         }
       }
-      if (a.a === 'detect') {              // 자료를 얻지 않고 거리만 안다. 지금 칸에 있으면 0칸
-        const ds = opened(k).filter(c => S.items[c]?.length).map(c => d[T.R][c]), m = ds.length ? Math.min(...ds) : null;
-        log(`${nm(t)} 연구팀 탐지 (${T.R}): ${m === null ? '남은 자료 없음' : `가장 가까운 자료 ${m}칸`}`); fact(t, { f: 'near', c: T.R, d: m });
-        tell(t, m === null ? '탐지했지만 맵에 남은 자료가 없어요.' : m ? `${T.R}에서 가장 가까운 자료까지 ${m}칸이에요.` : `지금 있는 ${T.R}에 자료가 있어요. (0칸)`, 1);
+      if (a.a === 'detect') {              // 자료를 얻지 않고 가장 가까운 자료의 칸만 안다. 거리가 같으면 무작위로 하나, 종류는 알려 주지 않는다
+        const cs = opened(k).filter(c => S.items[c]?.length), m = cs.length ? Math.min(...cs.map(c => d[T.R][c])) : null, at = v > 2 && m !== null ? pick(cs.filter(c => d[T.R][c] === m)) : null;
+        log(`${nm(t)} 연구팀 탐지 (${T.R}): ${m === null ? '남은 자료 없음' : `가장 가까운 자료 ${at ? `${at}, ` : ''}${m}칸`}`); fact(t, { f: 'near', c: T.R, d: m, ...(at && { at }) });
+        // found: 맵에 표시할 칸. 이번 결과보다 가까운 옛 표시는 이미 없어진 자료다
+        if (v > 2) T.found = m === null ? [] : [...T.found.filter(f => f.c !== at && !(d[T.R][f.c] < m)), { c: at, r: S.r }];
+        tell(t, m === null ? '탐지했지만 맵에 남은 자료가 없어요.' : at && m ? `가장 가까운 자료는 ${at}에 있어요. (${m}칸 거리)` : m ? `${T.R}에서 가장 가까운 자료까지 ${m}칸이에요.` : `지금 있는 ${T.R}에 자료가 있어요. (0칸)`, 1);
       }
       if (a.a === 'cctv') {
         T.see = { z: a.z, r: S.r, l: alive().filter(u => u !== t).flatMap(u => [['R', S.T[u].R], ['M', S.T[u].M]].filter(q => zoneOf(q[1]) === a.z).map(q => ({ u, p: q[0], c: q[1] }))) };

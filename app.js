@@ -11,7 +11,7 @@ let mode = 'home', H = null, onB = null;
 // ── 그림 ──
 const person = (x, y, c, s = 1, n = '') => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-14 26V6Q-14 -7 0 -7Q14 -7 14 6V26Z" fill="${c}" stroke="#191412" stroke-width="3"/><path d="M-5 -6L0 4L5 -6M0 4V26" fill="none" stroke="#191412" stroke-width="2.500"/><circle cy="-17" r="11" fill="${c}" stroke="#191412" stroke-width="3"/>${n ? `<text y="-34" text-anchor="middle" font-size="24" font-weight="700" fill="${c}" stroke="#191412" stroke-width="6" paint-order="stroke">${n}</text>` : ''}</g>`;
 const beast = (x, y, c, n = '', s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><g fill="none" stroke-linecap="round" stroke-linejoin="round">${[['#191412', 11], [c, 6]].map(([k, w]) => `<path d="M-10 -4L-29 -17L-36 8M10 -4L29 -17L36 8M-10 6L-25 6L-27 29M10 6L25 6L27 29" stroke="${k}" stroke-width="${w}"/>`).join('')}</g><path d="M-17 -8Q-17 -27 0 -27Q17 -27 17 -8Q17 14 0 22Q-17 14 -17 -8Z" fill="${c}" stroke="#191412" stroke-width="3"/>${n ? `<text y="6" text-anchor="middle" font-size="25" font-weight="700" fill="#1f0904">${n}</text>` : '<path d="M-9 -12Q0 -20 9 -12M-9 -3Q0 -11 9 -3M0 -3V12" fill="none" stroke="#191412" stroke-width="3"/>'}</g>`;
-// o: k, close, beasts[6], me{R,M,spawn,known}, cells{칸:종류}, sel, see[], zone[6]
+// o: k, close, beasts[6], me{R,M,spawn,known,found[]}, cells{칸:종류}, sel, see[], zone[6]
 function map(o) {
   const L = [[352, 86], [706, 432], [1040, 86], [372, 884], [706, 528], [1037, 884]]; let h = '';
   for (let z = 0; z < 6; z++) h += `<rect x="${18 + z % 3 * 461}" y="${z < 3 ? 48 : 482}" width="450" height="424" rx="16" fill="${o.mz === z ? '#2f2722' : '#261f1b'}"/><text x="${L[z][0]}" y="${L[z][1]}" text-anchor="middle" font-size="28" font-weight="600" fill="#a99780">${ZONES[z]}${o.zone ? ` ${Number(o.zone[z])}팀` : ''}</text>`;
@@ -24,8 +24,8 @@ function map(o) {
       + sh(r, `fill="${o.sel === id ? '#fff' : ex ? 'var(--red)' : shut ? '#8d7f70' : 'var(--paper)'}" stroke="#191412" stroke-width="3"`) + (cc ? sh(r - 6, 'fill="none" stroke="#191412" stroke-width="2.500"') : '')
       + `<text x="${x}" y="${y + 10}" text-anchor="middle" font-size="29" font-weight="700" fill="#1c1512">${id}</text></g>`;
   }
-  const tag = (c, t) => isOpen(c, o.k) ? `<g transform="translate(${XY[c].x} ${XY[c].y + 47})"><rect x="-30" y="-13" width="60" height="25" rx="12" fill="#191412" stroke="var(--me)" stroke-width="2"/><text y="6" text-anchor="middle" font-size="18" fill="var(--me)">${t}</text></g>` : '';
-  if (o.me) { if (o.me.spawn) h += tag(o.me.spawn, '스폰'); if (o.me.known && o.me.known !== o.me.spawn) h += tag(o.me.known, '자료'); }
+  const tag = (c, t, y = 47, w = 60) => isOpen(c, o.k) ? `<g transform="translate(${XY[c].x} ${XY[c].y + y})"><rect x="${-w / 2}" y="-13" width="${w}" height="25" rx="12" fill="#191412" stroke="var(--me)" stroke-width="2"/><text y="6" text-anchor="middle" font-size="18" fill="var(--me)">${t}</text></g>` : '';
+  if (o.me) { if (o.me.spawn) h += tag(o.me.spawn, '스폰'); const fd = o.all ? [] : o.me.found || []; if (o.me.known && o.me.known !== o.me.spawn && !fd.some(f => f.c === o.me.known)) h += tag(o.me.known, '자료'); for (const f of fd) h += tag(f.c, `자료 ${f.r}R`, f.c === o.me.spawn ? 73 : 47, 84); }
   const n = {}; (o.beasts || []).forEach((c, t) => { if (c && t !== o.mt) { const i = n[c] = (n[c] ?? -1) + 1; h += beast(XY[c].x + 40 + i * 30, XY[c].y - 34 - i * 6, 'var(--red)', t + 1, .84); } });
   for (const q of o.see || []) if (XY[q.c]) h += q.p === 'R' ? person(XY[q.c].x - 6, XY[q.c].y + 42, '#ffc9bd', .95, Number(q.u) + 1 + '조') : beast(XY[q.c].x + 44, XY[q.c].y + 34, '#ffa594', Number(q.u) + 1, .8);
   if (o.all) {                              // 모든 조의 말과 자료 (관리자, 혼자 플레이의 전체 보기)
@@ -43,7 +43,7 @@ let sel = null, tab = 'move';
 function teamView(t) {
   const S = H.G.S, T = S.T[t];
   return { t, g: H.seed, r: S.r, k: S.k, stage: S.stage, turn: S.turn, order: S.order, done: S.done, pub: S.pub, esc: S.T.map(x => x.esc), zones: S.T.map(x => x.z), rank: S.rank,
-    T: { z: T.z, R: T.R, M: T.M, spawn: T.spawn, known: T.known, bag: T.bag, cap: T.cap, caps: T.caps, esc: T.esc, safe: T.safe, see: T.see },
+    T: { z: T.z, R: T.R, M: T.M, spawn: T.spawn, known: T.known, found: T.found, bag: T.bag, cap: T.cap, caps: T.caps, esc: T.esc, safe: T.safe, see: T.see },
     news: T.news.slice(-14), ears: T.ears.slice(-24), ps: H.G.pending().filter(p => p.who === t), };
 }
 function promptOf(v) {
@@ -61,7 +61,7 @@ function promptHTML(v, p) {
     const [a, c] = (sel || '').split(':');
     h = `<h2>연구팀 액션</h2><p class="dim">지금 ${e(T.R)}에 있어요.${T.safe >= v.r ? ' 이번 라운드가 끝날 때까지 잡히지 않아요.' : ''}</p><div class="acts"><div><div class="tip"><span>걷기</span><span class="dim">소리 ${N.walk}칸</span></div>${chips(p.walk, 'walk')}</div>
     <div><div class="tip"><span>달리기</span><span class="dim">소리 ${N.run}칸</span></div>${p.run.length ? chips(p.run, 'run') : '<p class="dim">갈 수 있는 칸이 없어요.</p>'}</div>
-    <div class="g2">${btn('stay', '대기<br><span class="sm">소리 없음</span>', '', `aria-pressed="${sel === 'stay'}"`)}${btn('search', `수색<br><span class="sm">소리 ${N.search}칸</span>`, '', `aria-pressed="${sel === 'search'}"`)}${btn('detect', `탐지<br><span class="sm">가까운 자료 거리, 소리 ${N.detect}칸</span>`, 'w', `aria-pressed="${sel === 'detect'}"`)}</div>
+    <div class="g2">${btn('stay', '대기<br><span class="sm">소리 없음</span>', '', `aria-pressed="${sel === 'stay'}"`)}${btn('search', `수색<br><span class="sm">소리 ${N.search}칸</span>`, '', `aria-pressed="${sel === 'search'}"`)}${btn('detect', `탐지<br><span class="sm">가까운 자료 위치, 소리 ${N.detect}칸</span>`, 'w', `aria-pressed="${sel === 'detect'}"`)}</div>
     ${p.cctv ? `<div><div class="tip"><span>CCTV로 볼 구역</span><span class="dim">소리 ${N.cctv}칸</span></div><div class="cells">${ZONES.map((z, i) => btn('cctv:' + i, z, '', `aria-pressed="${sel === 'cctv:' + i}"`)).join('')}</div></div>` : ''}</div>`;
     go = a === 'walk' ? `${euro(c)} 걷기` : a === 'run' ? `${euro(c)} 달리기` : a === 'stay' ? '대기하기' : a === 'search' ? `${T.R} 수색하기` : a === 'detect' ? `${T.R}에서 탐지하기` : a === 'cctv' ? `${ZONES[c]} CCTV 보기` : '';
     if (a === 'run') h += `<p class="warn">도착한 칸에서 1칸 이내에 다른 조 괴생명체가 있으면 바로 잡혀요.</p>`;

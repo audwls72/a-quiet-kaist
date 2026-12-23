@@ -63,7 +63,7 @@ const BOT = (() => {
       else if (e.f === 'empty') item[e.c] = 0;
       else if (e.f === 'near') {
         const d = DIST[k][e.c]; if (e.d === null) for (const c in item) item[c] = 0;
-        else { for (const c in item) if (d[c] < e.d) item[c] = 0; const on = Object.keys(item).filter(c => d[c] === e.d); for (const c of on) item[c] = Math.max(item[c], 1 / on.length); }
+        else { for (const c in item) if (d[c] < e.d) item[c] = 0; const on = Object.keys(item).filter(c => d[c] === e.d); for (const c of on) item[c] = Math.max(item[c], 1 / on.length); if (e.at) item[e.at] = 1; }
       } else if (e.f === 'cctv') for (const u of others) {
         const R = e.l.find(q => q.u === u && q.p === 'R'), M = e.l.find(q => q.u === u && q.p === 'M'); if (R) team[u] = point(R.c); else { const b = { ...team[u] }; for (const c in b) if (zoneOf(c) === e.z) b[c] = 0; if (norm(b)) team[u] = b; }
         if (M) beast[u] = point(M.c);
