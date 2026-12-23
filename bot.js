@@ -7,7 +7,7 @@ const BOT = (() => {
   const { ids, ADJ, DIST, RULES, EXITS, isOpen, zoneOf, nearest, phaseOf, opened } = A, N = RULES.noise;
   function view(S, t) {
     const T = S.T[t];
-    return JSON.parse(JSON.stringify({ t, r: S.r, k: S.k, order: S.order, done: S.done, turn: S.turn, pub: S.pub, hist: S.hist, zones: S.T.map(x => x.z), esc: S.T.map(x => x.esc),
+    return JSON.parse(JSON.stringify({ t, v: S.v, r: S.r, k: S.k, order: S.order, done: S.done, turn: S.turn, pub: S.pub, hist: S.hist, zones: S.T.map(x => x.z), esc: S.T.map(x => x.esc),
       T: { z: T.z, R: T.R, M: T.M, spawn: T.spawn, known: T.known, bag: T.bag, safe: T.safe, ears: T.ears, facts: T.facts } }));
   }
   const norm = b => { let s = 0; for (const c in b) s += b[c]; if (!(s > 1e-12)) return false; for (const c in b) b[c] /= s; return true; };
@@ -34,17 +34,19 @@ const BOT = (() => {
     }
     return norm(out) ? out : { ...b };
   }
+  // 스폰 지점은 비공개라, 출구를 뺀 구역 전체에서 늦게 닫히는 칸을 더 그럴듯하게 본다
+  const start = z => { const b = {}; for (const c of ids) if (zoneOf(c) === z && !EXITS.includes(c)) b[c] = isOpen(c, 3) ? 2 : 1; norm(b); return b; };
   function think(v) {
-    const T = v.T, team = {}, beast = {}, item = {}, others = [0, 1, 2, 3, 4, 5].filter(u => u !== v.t); let k = 1, round = v.hist[0], spawn = {};
+    const T = v.T, team = {}, beast = {}, item = {}, others = [0, 1, 2, 3, 4, 5].filter(u => u !== v.t); let k = 1, round = v.hist[0], home = {};
     for (const c of ids) item[c] = 3 / ids.filter(x => zoneOf(x) === zoneOf(c)).length; item[T.known] = 1;
-    for (const u of others) { const c = v.hist[0].M[u]; spawn[u] = c; team[u] = c ? point(c) : {}; beast[u] = c ? point(c) : {}; }
+    for (const u of others) { const c = v.hist[0].M[u]; beast[u] = c ? point(c) : {}; home[u] = c ? v.v === 1 ? point(c) : start(v.zones[u]) : {}; team[u] = { ...home[u] }; }
     const ev = [...T.ears.map(e => ({ ...e, o: 0 })), ...T.facts.map(e => ({ ...e, o: 1 })), ...v.hist.map(e => ({ ...e, o: 2 }))].sort((a, b) => a.n - b.n || a.o - b.o);
-    const back = u => { const q = nearest(spawn[u], k), b = {}; for (const c of q) b[c] = 1 / q.length; return b; };
+    const back = u => { const b = {}; for (const s in home[u]) { const q = nearest(s, k); for (const c of q) b[c] = (b[c] || 0) + home[u][s] / q.length; } return b; };
     for (const e of ev) {
       if (e.o === 2) {                     // 라운드 시작: 봉쇄, 괴생명체 공개, 구역별 팀 수
         round = e; if (e.k !== k) { k = e.k; for (const u of others) shut(team[u], k); shut(item, k, 1); }
         for (const u of others) if (e.M[u]) {
-          beast[u] = point(e.M[u]); const b = team[u]; for (const c in b) b[c] *= .97; for (const c of nearest(spawn[u], k)) b[c] = (b[c] || 0) + .03;
+          beast[u] = point(e.M[u]); const b = team[u]; for (const c in b) b[c] *= .97; const h = back(u); for (const c in h) b[c] = (b[c] || 0) + .03 * h[c];
           if (e.z) for (const c in b) if (e.z[zoneOf(c)] === 0) b[c] *= .001;
           if (!norm(b)) for (const c of opened(k)) b[c] = 1 / opened(k).length;
         }

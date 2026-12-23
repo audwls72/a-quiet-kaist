@@ -18,6 +18,8 @@ const AQK = (() => {
   // 페이즈 k를 시작할 때 닫히는 칸
   const CLOSE = { 2: 'A8 B8 B9 C8 D8 E8 E9 F8'.split(' '), 3: 'A7 B5 B6 B7 C7 D7 E5 E6 E7 F7'.split(' '), 4: 'A5 A6 B4 C5 C6 D5 D6 E4 F5 F6'.split(' ') };
   const EXITS = ['A3', 'F1'], CCTV = ['A4', 'F4'];
+  const CENTER = ['A6', 'B4', 'C3', 'D2', 'E4', 'F5'];   // 괴생명체가 시작하는 구역 가운데 칸 (ZONES 순서). 구역 안 다른 칸까지의 거리 합이 가장 작은 칸
+  const VERSION = 2;                                     // 시작 배치 룰. 1은 괴생명체도 스폰 지점에서 시작하던 때. 저장된 판은 만들 때의 번호로 재생한다
   const ids = NODES.map(n => n.id), zoneOf = c => 'ABCDEF'.indexOf(c[0]);
   const closedAt = {}; for (const k in CLOSE) for (const c of CLOSE[k]) closedAt[c] = +k;
   const isOpen = (c, k) => !closedAt[c] || k < closedAt[c];
@@ -41,12 +43,12 @@ const AQK = (() => {
   const batchim = c => /[13678]$/.test(c), ro = c => c + (/[36]$/.test(c) ? '으로' : '로'), eul = c => c + (batchim(c) ? '을' : '를'), iga = c => c + (batchim(c) ? '이' : '가');
   const score = T => T.bag.reduce((a, b) => a + b, 0) + T.cap + T.adj + (T.esc ? RULES.escape[T.esc - 1] : 0);
 
-  function create(seed) {
+  function create(seed, v = VERSION) {
     const rnd = rngOf(seed), ri = n => Math.floor(rnd() * n), pick = a => a[ri(a.length)];
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const zones = shuffle([0, 1, 2, 3, 4, 5]);
-    const S = { r: 0, k: 1, order: [], done: [], turn: -1, stage: 'setup', pub: null, items: {}, jump: 0, log: [], rank: null, evN: 0, n: 0, hist: [],
-      T: zones.map(z => ({ z, R: null, M: null, spawn: null, known: null, bag: [], cap: 0, adj: 0, caps: 0, caught: 0, esc: 0, escR: 0, safe: 0, news: [], ears: [], facts: [], see: null })) };
+    const S = { v, r: 0, k: 1, order: [], done: [], turn: -1, stage: 'setup', pub: null, items: {}, jump: 0, log: [], rank: null, evN: 0, n: 0, hist: [],
+      T: zones.map(z => ({ z, R: null, M: v > 1 ? CENTER[z] : null, spawn: null, known: null, bag: [], cap: 0, adj: 0, caps: 0, caught: 0, esc: 0, escR: 0, safe: 0, news: [], ears: [], facts: [], see: null })) };
     const all = [0, 1, 2, 3, 4, 5], alive = () => all.filter(t => !S.T[t].esc);
     const log = m => S.log.push({ r: S.r, m });
     const tell = (t, m, hot) => S.T[t].news.push({ r: S.r, m, hot: !!hot, n: ++S.evN });
@@ -168,8 +170,8 @@ const AQK = (() => {
     }
     function* play() {
       // 준비: 구역 배정은 create에서 끝남. 스폰은 여섯 조가 동시에 비공개로
-      const sp = yield all.map(t => P(t, 'spawn', { cells: ids.filter(c => zoneOf(c) === S.T[t].z && !EXITS.includes(c)) }));
-      sp.forEach((c, t) => { const T = S.T[t]; T.spawn = T.R = T.M = c; log(`${nm(t)} ${ZONES[T.z]} 배정, 스폰 ${c}`); });
+      const sp = yield all.map(t => P(t, 'spawn', { cells: ids.filter(c => zoneOf(c) === S.T[t].z && !EXITS.includes(c)), ...(v > 1 && { beast: S.T[t].M }) }));
+      sp.forEach((c, t) => { const T = S.T[t]; T.spawn = T.R = c; if (v === 1) T.M = c; log(`${nm(t)} ${ZONES[T.z]} 배정, 스폰 ${c}${v > 1 ? `, 괴생명체 ${T.M}` : ''}`); });
       for (let z = 0; z < 6; z++) {
         const c = shuffle(ids.filter(v => zoneOf(v) === z)); S.items[c[0]] = [RULES.normal]; S.items[c[1]] = [RULES.normal]; S.items[c[2]] = [RULES.secret];
         const t = S.T.findIndex(T => T.z === z); S.T[t].known = c[0]; tell(t, `우리 구역의 일반 자료 1개가 ${c[0]}에 있어요.`, 1);
@@ -275,6 +277,6 @@ const AQK = (() => {
     if (p.kind === 'order') return p.teams.map(t => [Math.random(), t]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
     return one(p.cells);
   }
-  return { ro, iga, RULES, ZONES, NODES, EDGES, CLOSE, EXITS, CCTV, ids, ADJ, DIST, isOpen, zoneOf, nearest, phaseOf, opened, score, fmt, nm, create, fallback, valid };
+  return { ro, iga, RULES, ZONES, NODES, EDGES, CLOSE, EXITS, CCTV, CENTER, VERSION, ids, ADJ, DIST, isOpen, zoneOf, nearest, phaseOf, opened, score, fmt, nm, create, fallback, valid };
 })();
 if (typeof module !== 'undefined') module.exports = AQK;

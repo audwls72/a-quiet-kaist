@@ -72,7 +72,7 @@ function promptHTML(v, p) {
     go = a === 'auto' ? '자율 행동으로 두기' : a === 'move' ? `${euro(c)} 이동 명령` : a === 'attack' ? `${c} 공격 명령` : '';
   } else if (p.kind === 'foe') { h = `<h2>싸울 상대 고르기</h2><div class="cells acts">${p.teams.map(t => btn('foe:' + t, nm(t) + ' 괴생명체', '', `aria-pressed="${sel === 'foe:' + t}"`)).join('')}</div>`; go = sel ? `${nm(+sel.split(':')[1])}와 싸우기` : ''; }
   else {
-    const q = { spawn: ['스폰 지점 고르기', '잡히면 이 칸으로 돌아와요. 번호가 큰 칸은 일찍 봉쇄돼요. 연구팀과 괴생명체가 여기서 함께 시작합니다.'], relocate: [`${p.piece === 'R' ? '연구팀' : '괴생명체'} 옮기기`, `${iga(p.from)} 봉쇄됐어요. 옮길 칸을 고르세요.`], respawn: ['돌아올 칸 고르기', '잡혔는데 스폰 지점이 봉쇄됐어요. 돌아올 칸을 고르세요.'], push: ['싸움에서 이겼어요', `${nm(p.loser)} 괴생명체(${p.from})를 어디로 보낼까요?`] }[p.kind];
+    const q = { spawn: ['연구팀 시작 칸 고르기', `연구팀이 여기서 시작하고, 잡히면 이 칸으로 돌아와요. 번호가 큰 칸은 일찍 봉쇄돼요. ${p.beast ? `우리 괴생명체는 구역 가운데인 ${p.beast}에서 시작해요.` : '연구팀과 괴생명체가 여기서 함께 시작합니다.'}`], relocate: [`${p.piece === 'R' ? '연구팀' : '괴생명체'} 옮기기`, `${iga(p.from)} 봉쇄됐어요. 옮길 칸을 고르세요.`], respawn: ['돌아올 칸 고르기', '잡혔는데 스폰 지점이 봉쇄됐어요. 돌아올 칸을 고르세요.'], push: ['싸움에서 이겼어요', `${nm(p.loser)} 괴생명체(${p.from})를 어디로 보낼까요?`] }[p.kind];
     const c = sel?.split(':')[1]; h = `<h2>${q[0]}</h2><p class="dim">${e(q[1])}</p><div class="acts">${chips(p.cells, 'cell')}</div>`; go = c ? `${euro(c)} 정하기` : '';
   }
   return h + btn('ok', e(go || '고르면 여기를 누르세요'), sel?.startsWith('run') || sel?.startsWith('attack') ? 'hot' : 'go', go ? '' : 'disabled');
@@ -94,9 +94,9 @@ function drawTeam(v, close) {
 }
 
 // ── 진행 ──
-function save() { store.set({ seed: H.seed, log: H.log, el: H.el, rt: H.rt, timer: H.timer, all: H.all, me: H.me, fast: H.fast }); }
+function save() { store.set({ seed: H.seed, v: H.v, log: H.log, el: H.el, rt: H.rt, timer: H.timer, all: H.all, me: H.me, fast: H.fast }); }
 function start(s, me = s?.me ?? null) {     // me: 내가 맡은 조. null이면 여섯 조를 모두 직접 움직인다
-  H = { seed: s?.seed ?? (Math.random() * 2 ** 31 | 0), log: s?.log || [], el: s?.el || 0, rt: s?.rt || {}, tm: null, pause: false, order: [], timer: !!s?.timer, all: !!s?.all, admin: false, tool: 'R', at: 0, cell: null, msg: '', me, fast: !!s?.fast };
+  H = { seed: s?.seed ?? (Math.random() * 2 ** 31 | 0), v: s?.seed === undefined ? AQK.VERSION : s.v || 1, log: s?.log || [], el: s?.el || 0, rt: s?.rt || {}, tm: null, pause: false, order: [], timer: !!s?.timer, all: !!s?.all, admin: false, tool: 'R', at: 0, cell: null, msg: '', me, fast: !!s?.fast };
   mode = 'play'; rebuild(); sync();
 }
 const isBot = p => H.me !== null && p.who !== 'host' && p.who !== H.me;
@@ -106,7 +106,7 @@ function runBots() {                       // 컴퓨터 조의 차례를 하나�
   const g = H, wait = p.kind === 'research' ? (H.fast ? 150 : 1300) : p.kind === 'beast' ? (H.fast ? 60 : 500) : 0;
   botT = setTimeout(() => { if (H === g && !H.pause && !H.admin && H.G.pending().includes(p)) advance(p.id, BOT.choose(BOT.view(H.G.S, p.who), p), 1); }, wait);
 }
-function rebuild() { H.G = create(H.seed); for (const [i, v] of H.log) i ? H.G.answer(i, v) : H.G.edit(v); }
+function rebuild() { H.G = create(H.seed, H.v); for (const [i, v] of H.log) i ? H.G.answer(i, v) : H.G.edit(v); }
 function edit(o) { H.msg = H.G.edit(o); if (!H.msg) { H.log.push([0, o]); H.order = H.order.filter(t => !H.G.S.T[t].esc); const S = H.G.S; if (S.stage === 'end' && !H.rt.end) H.rt.end = H.el; if (!H.rt[S.r]) H.rt[S.r] = H.el; } sync(); }
 function advance(id, v, bot) {
   if (!H.G.answer(id, v)) return; H.log.push(bot ? [id, v, 1] : [id, v]); H.order = [];
@@ -199,7 +199,7 @@ function hostB(b) {
   if (a === 'ordok' && p?.kind === 'order') return advance(p.id, H.order);
   if (a === 'rand') { for (const q of H.G.pending()) advance(q.id, fallback(q)); return; }
   if (a === 'copy') navigator.clipboard?.writeText(logText()).then(() => { const q = app.querySelector('[data-b=copy]'); if (q) q.textContent = '복사했어요'; }).catch(() => {}); if (a === 'copy') return;
-  if (a === 'new') { H.seed = Math.random() * 2 ** 31 | 0; H.log = []; H.el = 0; H.rt = {}; H.tm = null; H.pause = false; H.order = []; rebuild(); return sync(); }
+  if (a === 'new') { H.seed = Math.random() * 2 ** 31 | 0; H.v = AQK.VERSION; H.log = []; H.el = 0; H.rt = {}; H.tm = null; H.pause = false; H.order = []; rebuild(); return sync(); }
   draw();
 }
 
