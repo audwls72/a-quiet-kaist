@@ -7,7 +7,7 @@ for(let g=0;g<400;g++){const G=A.create(g+9),S=G.S,L=[];let n=0;
    if(o.op==='esc')as.equal(S.T[o.t].esc,o.n)}};
  while(G.pending().length&&n++<6000){
   if(Math.random()<.06)ed(pick([{op:'piece',t:ri(6),p:pick(['R','M','spawn']),c:pick(A.ids)},{op:'bag',t:ri(6),n:ri(4),s:ri(3)},{op:'adj',t:ri(6),v:ri(9)-4},{op:'safe',t:ri(6),r:ri(17)},{op:'esc',t:ri(6),n:ri(7)},{op:'done',t:ri(6),v:Math.random()<.5},{op:'items',c:pick(A.ids),n:ri(3),s:ri(2)},{op:'jump',r:Math.random()<.2?17:ri(17)},{op:'skip'},{op:'endRound'},{op:'pub'}]));
-  const p=pick(G.pending()||[]);if(!p)break;let v=A.fallback(p);if(p.kind==='research'&&Math.random()<.8)v=pick([{a:'search'},{a:'walk',v:pick(p.walk)},...(p.run.length?[{a:'run',v:pick(p.run)}]:[])]);if(p.kind==='beast'&&Math.random()<.8)v=pick([{b:'move',v:pick(p.cells)},{b:'attack',v:pick([p.from,...p.cells])}]);
+  const p=pick(G.pending()||[]);if(!p)break;let v=A.fallback(p);if(p.kind==='research'&&Math.random()<.8)v=pick([{a:'search'},{a:'detect'},{a:'walk',v:pick(p.walk)},...(p.run.length?[{a:'run',v:pick(p.run)}]:[])]);if(p.kind==='beast'&&Math.random()<.8)v=pick([{b:'move',v:pick(p.cells)},{b:'attack',v:pick([p.from,...p.cells])}]);
   as(G.answer(p.id,v));L.push([p.id,v]);
   if(S.r&&!G.pending().some(q=>/relocate|respawn/.test(q.kind)))for(const T of S.T)if(!T.esc)as(A.isOpen(T.R,S.k)&&A.isOpen(T.M,S.k));
   const e=S.T.map(T=>T.esc).filter(Boolean);as.equal(new Set(e).size,e.length)}

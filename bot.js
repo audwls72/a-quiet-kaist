@@ -48,7 +48,7 @@ const BOT = (() => {
           if (e.z) for (const c in b) if (e.z[zoneOf(c)] === 0) b[c] *= .001;
           if (!norm(b)) for (const c of opened(k)) b[c] = 1 / opened(k).length;
         }
-        for (const c in item) item[c] *= .985; if (item[T.known] !== undefined && !T.facts.some(f => f.n <= e.n && f.c === T.known && (f.f === 'got' || f.f === 'empty'))) item[T.known] = Math.max(item[T.known], .8 - .03 * e.r);
+        for (const c in item) item[c] *= .985; if (item[T.known] !== undefined && !T.facts.some(f => f.n <= e.n && f.c === T.known && (f.f === 'got' || f.f === 'empty' || f.f === 'near' && f.d !== 0))) item[T.known] = Math.max(item[T.known], .8 - .03 * e.r);
       } else if (e.o === 0) {
         const u = e.t, h = e.l[0]; team[u] = moved(team[u], k, { l: e.l, R: h?.R ?? e.R, M: h?.M ?? e.M }, round.M[u]);
         const b = beast[u], n = {}; for (const c in b) { n[c] = (n[c] || 0) + b[c] * .45; const w = ADJ[k][c] || []; for (const x of w) n[x] = (n[x] || 0) + b[c] * .55 / w.length; } if (norm(n)) beast[u] = n;
@@ -58,8 +58,9 @@ const BOT = (() => {
       else if (e.f === 'beast') beast[e.u] = point(e.c);
       else if (e.f === 'miss') { for (const u of others) if (team[u][e.c]) { const b = { ...team[u] }; b[e.c] *= .08; if (norm(b)) team[u] = b; } }
       else if (e.f === 'got') item[e.c] = .06;
-      else if (e.f === 'empty') {
-        const d = DIST[k][e.c]; item[e.c] = 0; if (e.d === null) for (const c in item) item[c] = 0;
+      else if (e.f === 'empty') item[e.c] = 0;
+      else if (e.f === 'near') {
+        const d = DIST[k][e.c]; if (e.d === null) for (const c in item) item[c] = 0;
         else { for (const c in item) if (d[c] < e.d) item[c] = 0; const on = Object.keys(item).filter(c => d[c] === e.d); for (const c of on) item[c] = Math.max(item[c], 1 / on.length); }
       } else if (e.f === 'cctv') for (const u of others) {
         const R = e.l.find(q => q.u === u && q.p === 'R'), M = e.l.find(q => q.u === u && q.p === 'M'); if (R) team[u] = point(R.c); else { const b = { ...team[u] }; for (const c in b) if (zoneOf(c) === e.z) b[c] = 0; if (norm(b)) team[u] = b; }
@@ -71,6 +72,7 @@ const BOT = (() => {
     return { team, beast, item, k, others };
   }
   const best = (l, f) => { let m = -1e9, r = l[0]; for (const x of l) { const y = f(x) + Math.random() * .08; if (y > m) { m = y; r = x; } } return r; };
+  const DETECT = .3;                                             // 탐지를 얼마나 자주 할지. 한 판에 조마다 두 번쯤 한다
   const goal = v => RULES.escapeFrom + (v.t + v.zones[0]) % 3;     // 조마다 탈출을 노리는 라운드가 다르다
 
   function research(v, p, m) {
@@ -84,7 +86,10 @@ const BOT = (() => {
     };
     const o = [{ a: 'stay', v: T.R, x: worth(T.R) - .15 }, ...p.walk.map(c => ({ a: 'walk', v: c, x: worth(c) - .05 })), ...p.run.map(c => ({ a: 'run', v: c, x: worth(c) - .12 - loss * danger(c, 1) }))];
     for (const q of o) q.x -= loss * (.32 * danger(q.v, 1) + .06 * danger(q.v, 2));
-    if (!(late && left <= 0 && EXITS.includes(T.R))) o.push({ a: 'search', v: T.R, x: m.item[T.R] * gain * 1.25 + .3 * worth(T.R) - loss * (.36 * danger(T.R, 1) + .08 * danger(T.R, 2)) });
+    const loud = loss * (.36 * danger(T.R, 1) + .08 * danger(T.R, 2));
+    if (!(late && left <= 0 && EXITS.includes(T.R))) o.push({ a: 'search', v: T.R, x: m.item[T.R] * gain * 1.25 + .3 * worth(T.R) - loud });
+    // 탐지: 어디 있는지 확실하지 않을수록 값지다. 같은 칸에서 두 라운드 안에 다시 하지 않는다
+    if (left > 1 && !T.facts.some(f => f.f === 'near' && f.c === T.R && f.r >= v.r - 2)) o.push({ a: 'detect', v: T.R, x: worth(T.R) + DETECT * gain * (1 - Math.max(...cells.map(c => m.item[c] * Math.pow(.8, D[T.R][c])))) - loud });
     if (p.cctv && left > 0) o.push({ a: 'cctv', z: best([0, 1, 2, 3, 4, 5], z => m.others.reduce((s, u) => s + Object.keys(m.team[u]).reduce((q, c) => q + (zoneOf(c) === z && D[T.M][c] <= 3 ? m.team[u][c] : 0), 0), 0)), x: worth(T.R) - .1 - loss * .36 * danger(T.R, 1) });
     const b = best(o, q => q.x); return b.a === 'cctv' ? { a: b.a, z: b.z } : b.a === 'walk' || b.a === 'run' ? { a: b.a, v: b.v } : { a: b.a };
   }

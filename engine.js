@@ -3,7 +3,7 @@ const AQK = (() => {
   // ── 룰 값: 룰을 고칠 때는 여기부터 바꾸면 된다 ──
   const RULES = {
     rounds: 16, phaseLen: 4, escapeFrom: 13, zoneCountFrom: 9, lowScoreFirstFrom: 13,
-    noise: { stay: 0, walk: 2, run: 4, search: 3, cctv: 3, command: 4, beastMove: 1, drop: 4 },
+    noise: { stay: 0, walk: 2, run: 4, search: 3, detect: 3, cctv: 3, command: 4, beastMove: 1, drop: 4 },
     beastEar: [0, 1, 2, 3, 4],            // 페이즈별 괴생명체 추가 청취
     normal: 2, secret: 5, capture: 3, escape: [10, 8, 6, 5, 4, 3],
     autoMoveChance: 0.5,
@@ -119,11 +119,13 @@ const AQK = (() => {
           const g = it.splice(ri(it.length), 1)[0], w = g === RULES.secret ? '기밀 자료' : '일반 자료'; T.bag.push(g); fact(t, { f: 'got', c: T.R });
           log(`${nm(t)} 연구팀 수색 (${T.R}): ${w} 획득`); tell(t, `${T.R}에서 ${w}(${g}점)를 찾았어요!`, 1);
         } else {
-          const ds = opened(k).filter(c => S.items[c]?.length).map(c => d[T.R][c]), m = ds.length ? Math.min(...ds) : null;
-          log(`${nm(t)} 연구팀 수색 (${T.R}): 자료 없음${m === null ? '' : `, 가장 가까운 자료 ${m}칸`}`);
-          fact(t, { f: 'empty', c: T.R, d: m });
-          tell(t, m === null ? `${T.R}에 자료가 없어요. 맵에 남은 자료도 없어요.` : `${T.R}에 자료가 없어요. 가장 가까운 자료까지 ${m}칸이에요.`, 1);
+          log(`${nm(t)} 연구팀 수색 (${T.R}): 자료 없음`); fact(t, { f: 'empty', c: T.R }); tell(t, `${T.R}에 자료가 없어요.`, 1);
         }
+      }
+      if (a.a === 'detect') {              // 자료를 얻지 않고 거리만 안다. 지금 칸에 있으면 0칸
+        const ds = opened(k).filter(c => S.items[c]?.length).map(c => d[T.R][c]), m = ds.length ? Math.min(...ds) : null;
+        log(`${nm(t)} 연구팀 탐지 (${T.R}): ${m === null ? '남은 자료 없음' : `가장 가까운 자료 ${m}칸`}`); fact(t, { f: 'near', c: T.R, d: m });
+        tell(t, m === null ? '탐지했지만 맵에 남은 자료가 없어요.' : m ? `${T.R}에서 가장 가까운 자료까지 ${m}칸이에요.` : `지금 있는 ${T.R}에 자료가 있어요. (0칸)`, 1);
       }
       if (a.a === 'cctv') {
         T.see = { z: a.z, r: S.r, l: alive().filter(u => u !== t).flatMap(u => [['R', S.T[u].R], ['M', S.T[u].M]].filter(q => zoneOf(q[1]) === a.z).map(q => ({ u, p: q[0], c: q[1] }))) };
@@ -261,7 +263,7 @@ const AQK = (() => {
     if (p.kind === 'reveal') return true;
     if (p.kind === 'order') return Array.isArray(v) && v.length === p.teams.length && p.teams.every(t => v.includes(t));
     if (!v || typeof v !== 'object') return false;
-    if (p.kind === 'research') return v.a === 'stay' || v.a === 'search' || (v.a === 'walk' && p.walk.includes(v.v)) || (v.a === 'run' && p.run.includes(v.v)) || (v.a === 'cctv' && p.cctv && Number.isInteger(v.z) && v.z >= 0 && v.z < 6);
+    if (p.kind === 'research') return v.a === 'stay' || v.a === 'search' || v.a === 'detect' || (v.a === 'walk' && p.walk.includes(v.v)) || (v.a === 'run' && p.run.includes(v.v)) || (v.a === 'cctv' && p.cctv && Number.isInteger(v.z) && v.z >= 0 && v.z < 6);
     if (p.kind === 'beast') return v.b === 'auto' || (v.b === 'move' && p.cells.includes(v.v)) || (v.b === 'attack' && (v.v === p.from || p.cells.includes(v.v)));
     return false;
   }

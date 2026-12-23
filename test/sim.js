@@ -7,7 +7,7 @@ for(let g=0;g<games;g++){const G=A.create(g*7+OFF),S=G.S,L=[];let n=0;
  while(G.pending().length){as(++n<5000);const ps=G.pending(),p=pick(ps);let v;const T=p.who==='host'?null:S.T[p.who];
   if(p.kind==='research'){const near=c=>Math.min(...A.EXITS.map(e=>A.DIST[S.k][c][e]));
    as(p.walk.every(c=>A.ADJ[S.k][T.R].includes(c)));as(p.run.every(c=>A.DIST[S.k][T.R][c]===2));as.equal(p.cctv,['A4','F4'].includes(T.R));
-   const o=[{a:'stay'},{a:'search'},{a:'search'},{a:'walk',v:pick(p.walk)}];if(p.run.length)o.push({a:'run',v:pick(p.run)},{a:'run',v:pick(p.run)});if(p.cctv)o.push({a:'cctv',z:pick([0,1,2,3,4,5])});v=pick(o);
+   const o=[{a:'stay'},{a:'search'},{a:'search'},{a:'detect'},{a:'walk',v:pick(p.walk)}];if(p.run.length)o.push({a:'run',v:pick(p.run)},{a:'run',v:pick(p.run)});if(p.cctv)o.push({a:'cctv',z:pick([0,1,2,3,4,5])});v=pick(o);
    if(S.r>12&&Math.random()<.5){const c=[...p.walk,...p.run].sort((a,b)=>near(a)-near(b))[0];v=near(T.R)===0?{a:'stay'}:{a:p.walk.includes(c)?'walk':'run',v:c}}}
   else if(p.kind==='beast')v=pick([{b:'auto'},{b:'move',v:pick(p.cells)},{b:'attack',v:pick([p.from,...p.cells])}]);
   else v=A.fallback(p);

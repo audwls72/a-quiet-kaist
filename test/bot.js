@@ -1,6 +1,6 @@
 // 컴퓨터 조 검사: 숨은 정보를 바꿔도 판단 재료가 같은지, 무작위 조보다 잘하는지, 위치 추리가 맞는지
 const A=require('../engine.js'),B=require('../bot.js'),as=require('assert');const pick=a=>a[Math.floor(Math.random()*a.length)];
-const rand=p=>{if(p.kind==='research')return pick([{a:'search'},{a:'walk',v:pick(p.walk)},{a:'walk',v:pick(p.walk)},...(p.run.length?[{a:'run',v:pick(p.run)}]:[])]);if(p.kind==='beast')return pick([{b:'auto'},{b:'move',v:pick(p.cells)},{b:'attack',v:pick([p.from,...p.cells])}]);return A.fallback(p)};
+const rand=p=>{if(p.kind==='research')return pick([{a:'search'},{a:'detect'},{a:'walk',v:pick(p.walk)},{a:'walk',v:pick(p.walk)},...(p.run.length?[{a:'run',v:pick(p.run)}]:[])]);if(p.kind==='beast')return pick([{b:'auto'},{b:'move',v:pick(p.cells)},{b:'attack',v:pick([p.from,...p.cells])}]);return A.fallback(p)};
 const games=+process.argv[2]||60,mix=process.argv[3]!=='all',sum=[0,0],cnt=[0,0],st={cap:0,fight:0,esc:0,got:0,win:0};let ms=0,mx=0,calls=0,hit=0,base=0,q=0;const sc=[];const er={};
 for(let g=0;g<games;g++){const G=A.create(g*31+7),S=G.S,bots=mix?[0,2,4]:[0,1,2,3,4,5];
  while(G.pending().length){const p=G.pending()[0];let x;if(p.who==='host'){if(p.kind==='fight')st.fight++;x=A.fallback(p)}else if(!bots.includes(p.who))x=rand(p);else{

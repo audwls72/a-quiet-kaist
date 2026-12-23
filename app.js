@@ -61,9 +61,9 @@ function promptHTML(v, p) {
     const [a, c] = (sel || '').split(':');
     h = `<h2>연구팀 액션</h2><p class="dim">지금 ${e(T.R)}에 있어요.${T.safe >= v.r ? ' 이번 라운드가 끝날 때까지 잡히지 않아요.' : ''}</p><div class="acts"><div><div class="tip"><span>걷기</span><span class="dim">소리 ${N.walk}칸</span></div>${chips(p.walk, 'walk')}</div>
     <div><div class="tip"><span>달리기</span><span class="dim">소리 ${N.run}칸</span></div>${p.run.length ? chips(p.run, 'run') : '<p class="dim">갈 수 있는 칸이 없어요.</p>'}</div>
-    <div class="g2">${btn('stay', '대기<br><span class="sm">소리 없음</span>', '', `aria-pressed="${sel === 'stay'}"`)}${btn('search', `수색<br><span class="sm">소리 ${N.search}칸</span>`, '', `aria-pressed="${sel === 'search'}"`)}</div>
+    <div class="g2">${btn('stay', '대기<br><span class="sm">소리 없음</span>', '', `aria-pressed="${sel === 'stay'}"`)}${btn('search', `수색<br><span class="sm">소리 ${N.search}칸</span>`, '', `aria-pressed="${sel === 'search'}"`)}${btn('detect', `탐지<br><span class="sm">가까운 자료 거리, 소리 ${N.detect}칸</span>`, 'w', `aria-pressed="${sel === 'detect'}"`)}</div>
     ${p.cctv ? `<div><div class="tip"><span>CCTV로 볼 구역</span><span class="dim">소리 ${N.cctv}칸</span></div><div class="cells">${ZONES.map((z, i) => btn('cctv:' + i, z, '', `aria-pressed="${sel === 'cctv:' + i}"`)).join('')}</div></div>` : ''}</div>`;
-    go = a === 'walk' ? `${euro(c)} 걷기` : a === 'run' ? `${euro(c)} 달리기` : a === 'stay' ? '대기하기' : a === 'search' ? `${T.R} 수색하기` : a === 'cctv' ? `${ZONES[c]} CCTV 보기` : '';
+    go = a === 'walk' ? `${euro(c)} 걷기` : a === 'run' ? `${euro(c)} 달리기` : a === 'stay' ? '대기하기' : a === 'search' ? `${T.R} 수색하기` : a === 'detect' ? `${T.R}에서 탐지하기` : a === 'cctv' ? `${ZONES[c]} CCTV 보기` : '';
     if (a === 'run') h += `<p class="warn">도착한 칸에서 1칸 이내에 다른 조 괴생명체가 있으면 바로 잡혀요.</p>`;
   } else if (p.kind === 'beast') {
     const [a, c] = (sel || '').split(':');
@@ -90,7 +90,7 @@ function drawTeam(v, close) {
   const m = app.querySelector('.mapbox'), foc = T.M && p?.kind === 'beast' ? T.M : T.R || cells && Object.keys(cells)[0], key = pk + foc;
   if (m.scrollWidth > m.clientWidth) m.scrollLeft = key !== lastScroll && foc ? XY[foc].x / 1396 * m.scrollWidth - m.clientWidth / 2 : old || 0; lastScroll = key;
   onB = b => { if (b === 'ok') { if (!p || !sel) return; const a = answerOf(p); advance(p.id, a); return; }
-    if (b.startsWith('tab:')) { tab = b.slice(4); sel = null; } else if (b.startsWith('c:')) { const c = b.slice(2); sel = p.kind === 'research' ? (p.walk.includes(c) ? 'walk:' : 'run:') + c : p.kind === 'beast' ? tab + ':' + c : 'cell:' + c; } else if (/^(walk|run|stay|search|cctv|auto|move|attack|foe|cell)/.test(b)) sel = b; else return hostB(b); draw(); };
+    if (b.startsWith('tab:')) { tab = b.slice(4); sel = null; } else if (b.startsWith('c:')) { const c = b.slice(2); sel = p.kind === 'research' ? (p.walk.includes(c) ? 'walk:' : 'run:') + c : p.kind === 'beast' ? tab + ':' + c : 'cell:' + c; } else if (/^(walk|run|stay|search|detect|cctv|auto|move|attack|foe|cell)/.test(b)) sel = b; else return hostB(b); draw(); };
 }
 
 // ── 진행 ──
