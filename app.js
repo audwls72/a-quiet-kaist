@@ -88,27 +88,22 @@ const earRow = x => x.l.length ? x.l.map((q, i) => `<div class="ear"><span>${nm(
 const byRound = (l, f) => l.map((x, i) => (x.r !== l[i - 1]?.r ? `<h4 class="rd">${x.r ? x.r + '라운드' : '게임 준비'}</h4>` : '') + f(x)).join('');
 const ago = v => v.order.indexOf(v.t) - v.order.indexOf(v.turn);
 const slim = matchMedia('(max-width:620px)'); slim.addEventListener('change', () => draw());   // 핸드폰에서는 세로로 긴 맵을 쓴다
-let pane = 'map', wide = true, menu = false, lastEar = 0, lastP = null, lastScroll = '', center = [.5, .5];   // 핸드폰에서만: 기록 보기, 맵 전체 보기(끄면 확대), 메뉴
+let pane = 'map', menu = false, lastEar = 0, lastP = null;   // 핸드폰에서만: 기록 보기, 메뉴
 function drawTeam(v, close) {
   const { p, cells } = promptOf(v), pk = p ? p.id + '-' + v.g : null; if (sel && p && !valid(p, answerOf(p))) sel = null; if (pk !== lastP) { sel = null; tab = p?.kind === 'beast' ? 'move' : ''; lastP = pk; if (p) pane = 'map'; }
   const T = v.T, sc = sel?.split(':')[1], { normal, secret } = rulesOf(v.v), tall = slim.matches, B = BOARD.of(v.v, tall), count = k => T.bag.filter(x => x === k).length;
   const ears = v.ears.slice().reverse(), news = v.news.slice().reverse(), nowR = p ? v.r : news[0]?.r, now = nowR && !sel ? news.filter(n => n.r === nowR).slice(0, p ? 1 : 2).reverse() : [];
-  render(`<div class="team ${wide ? 'wide' : ''}" data-pane="${pane}"><header class="${p ? 'my' : ''}"><h1 class="me">${nm(v.t)}</h1><p>${v.r ? `${v.r}라운드<span class="ph"> · ${v.k}페이즈</span>` : e(ZONES[T.z]) + '에서 시작'}</p>${v.r ? `<p class="bag">일반 <b>${count(normal)}</b> 기밀 <b>${count(secret)}</b></p>` : ''}<span class="clock big" id="clk"></span>${btn('menu', '메뉴', 'sub menub', `aria-expanded="${menu}"`)}${close.h ?? close}</header><div class="barbox ${menu ? 'open' : ''}">${close.bar || ''}</div>${teamStrip(v, v.t)}
-  <div class="cols"><div class="p-map">${map({ tall, v: v.v, k: v.k, common: inCommon(v), close: v.pub?.close, beasts: close.all ? null : v.pub?.M, all: close.all, allM: 1, me: T.esc ? null : T, mt: v.t, mz: v.r ? -1 : T.z, cells: cells, sel: B.POS[sc] ? sc : null, see: T.see?.l, zone: v.pub?.z })}${tall ? `<div class="tools2">${btn('pane:log', '기록')}${BOARD.legend(B, v.k)}${btn('wide', wide ? '확대' : '전체')}</div>` : ''}</div>
+  render(`<div class="team" data-pane="${pane}"><header class="${p ? 'my' : ''}"><h1 class="me">${nm(v.t)}</h1><p>${v.r ? `${v.r}라운드<span class="ph"> · ${v.k}페이즈</span>` : e(ZONES[T.z]) + '에서 시작'}</p>${v.r ? `<p class="bag">일반 <b>${count(normal)}</b> 기밀 <b>${count(secret)}</b></p>` : ''}<span class="clock big" id="clk"></span>${btn('menu', '메뉴', 'sub menub', `aria-expanded="${menu}"`)}${close.h ?? close}</header><div class="barbox ${menu ? 'open' : ''}">${close.bar || ''}</div>${teamStrip(v, v.t)}
+  <div class="cols"><div class="p-map">${map({ tall, v: v.v, k: v.k, common: inCommon(v), close: v.pub?.close, beasts: close.all ? null : v.pub?.M, all: close.all, allM: 1, me: T.esc ? null : T, mt: v.t, mz: v.r ? -1 : T.z, cells: cells, sel: B.POS[sc] ? sc : null, see: T.see?.l, zone: v.pub?.z })}${tall ? `<div class="tools2">${btn('pane:log', '기록')}${BOARD.legend(B, v.k)}</div>` : ''}</div>
   <section class="pan p-log"><div class="lh"><h3>우리 조 기록</h3>${btn('pane:map', '닫기', 'sub')}</div><p style="margin-bottom:8px">일반 ${count(normal)}개, 기밀 ${count(secret)}개, 포획 ${fmt(T.cap)}점</p><div class="list">${byRound(news, n => `<p class="${n.hot ? 'new' : 'dim'}">${e(n.m)}</p>`)}</div></section>
   <section class="pan stack dock ${p || close.panel ? 'act' : ''}" aria-live="polite">${now.length ? `<div class="now">${now.map(n => `<p class="${n.hot ? 'new' : 'dim'}">${e(n.m)}</p>`).join('')}</div>` : ''}${close.panel || promptHTML(v, p)}</section>
   <section class="pan p-ear" ${v.r ? '' : 'hidden'}><div class="ear top"><b>들은 소리</b><span>우리 연구팀</span><span>우리 괴생명체</span></div><div class="list">${byRound(ears, earRow)}</div></section></div></div>`);
-  // 확대했을 때는 우리 말이 가운데 오게 하고, 손으로 옮긴 뒤에는 그 자리를 지킨다
-  const m = app.querySelector('.mapbox'), foc = T.M && p?.kind === 'beast' ? T.M : T.R || cells && Object.keys(cells)[0], key = pk + foc + wide + tall; let hand = false;
-  if (foc && key !== lastScroll) { lastScroll = key; const q = B.POS[foc], f = BOARD.frame(B, v.k); center = [(q.x - f.x) / f.w, (q.y - f.y) / f.h]; }
-  m.scrollLeft = center[0] * m.scrollWidth - m.clientWidth / 2; m.scrollTop = center[1] * m.scrollHeight - m.clientHeight / 2;
-  m.onpointerdown = m.onwheel = () => { hand = true; };
-  m.onscroll = () => { if (hand) center = [(m.scrollLeft + m.clientWidth / 2) / m.scrollWidth, (m.scrollTop + m.clientHeight / 2) / m.scrollHeight]; };
+  ZOOM.fit();
   if (lastEar !== ears[0]?.n) { lastEar = ears[0]?.n; app.querySelector('.p-ear .list').scrollTop = 0; }   // 새 소리가 들리면 맨 위(가장 최근)를 보여 준다
   onB = b => {
     const [a, c] = b.split(':');
     if (b === 'ok') { if (p && sel) advance(p.id, answerOf(p)); return; }
-    if (a === 'pane') pane = c; else if (b === 'wide') wide = !wide; else if (b === 'menu') menu = !menu;
+    if (a === 'pane') pane = c; else if (b === 'menu') menu = !menu;
     else if (a === 'act') { tab = c; sel = c === 'stay' || c === 'search' || c === 'detect' || c === 'auto' ? c : null; }
     else if (a === 'c') { if (!p) return; if (p.kind === 'research') { tab = p.walk.includes(c) ? 'walk' : 'run'; sel = tab + ':' + c; } else if (p.kind === 'beast') { if (tab !== 'attack') tab = 'move'; sel = tab + ':' + c; } else sel = 'cell:' + c; }
     else if (/^(walk|run|cctv|move|attack|foe|cell)$/.test(a)) sel = b; else { menu = false; return hostB(b); }
@@ -265,7 +260,7 @@ function drawHome() {
   onB = b => b === 'resume' ? start(so) : start(null, b === 'start' ? null : +b.slice(3));
 }
 function render(h) { const f = document.activeElement?.dataset?.b, ls = [...app.querySelectorAll('.list,.log,.barbox')].map(x => x.scrollTop); app.innerHTML = h; if (f) app.querySelector(`[data-b="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); app.querySelectorAll('.list,.log,.barbox').forEach((x, i) => { x.scrollTop = ls[i] || 0; }); }
-function draw() { mode === 'home' ? drawHome() : drawPlay(); }
+function draw() { if (ZOOM.hold(draw)) return; mode === 'home' ? drawHome() : drawPlay(); }
 app.addEventListener('click', ev => { const b = ev.target.closest('[data-b]'), c = ev.target.closest('[data-c]'); if (b) onB?.(b.dataset.b); else if (c) onB?.('c:' + c.dataset.c); });
 draw();
 }
