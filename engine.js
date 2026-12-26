@@ -14,7 +14,7 @@ const AQK = (() => {
   };
   const RULES3 = { ...RULES, normal: 2, escape: [10, 8, 6, 5, 4, 3], drops: 0, cctv: 0 };   // 룰 번호 3까지의 값
   const rulesOf = v => v > 3 ? RULES : RULES3;
-  const VERSION = 4;                                     // 룰 번호. 저장된 판은 만들 때의 번호로 재생한다. 1: 괴생명체도 스폰 지점에서 시작, 2: 조사가 거리만 알려 줌, 3: 옛 맵(50칸, 탈출구 2곳, CCTV 칸)과 옛 점수, 기밀 자료가 처음부터 있음, 떨어져 있는 괴생명체도 공격해 싸움, 라운드마다 괴생명체 위치를 모두에게 공개
+  const VERSION = 5;                                     // 룰 번호. 저장된 판은 만들 때의 번호로 재생한다. 1: 괴생명체도 스폰 지점에서 시작, 2: 조사가 거리만 알려 줌, 4: 시작 구역이 무작위, 3: 옛 맵(50칸, 탈출구 2곳, CCTV 칸)과 옛 점수, 기밀 자료가 처음부터 있음, 떨어져 있는 괴생명체도 공격해 싸움, 라운드마다 괴생명체 위치를 모두에게 공개
   // ── 맵 ── NODES는 화면에서 칸이 놓이는 자리, CLOSE는 페이즈 k를 시작할 때 닫히는 칸, CENTER는 괴생명체가 시작하는 칸(ZONES 순서)
   function makeMap(m) {
     const NODES = m.NODES.split(' ').map(s => { const [id, p] = s.split(':'), [x, y] = p.split(',').map(Number); return { id, x, y }; }), EDGES = m.EDGES.split(' ').map(e => e.split('-'));
@@ -67,7 +67,7 @@ const AQK = (() => {
     const { ZONES, CLOSE, EXITS, CCTV, CENTER, ids, zoneOf, isSafe, closedAt, isOpen, ADJ, BADJ, DIST, opened, nearest } = mapOf(v), RULES = rulesOf(v), now4 = v > 3, total = T => score(T, v);   // 아래에서는 이 판의 맵과 룰만 쓴다
     const rnd = rngOf(seed), ri = n => Math.floor(rnd() * n), pick = a => a[ri(a.length)];
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = ri(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    const zones = shuffle([0, 1, 2, 3, 4, 5]);
+    const zones = v > 4 ? [0, 1, 2, 3, 4, 5] : shuffle([0, 1, 2, 3, 4, 5]);   // 1조는 A구역, 6조는 F구역
     const S = { v, r: 0, k: 1, order: [], done: [], turn: -1, stage: 'setup', pub: null, items: {}, jump: 0, log: [], rank: null, evN: 0, n: 0, hist: [],
       T: zones.map(z => ({ z, R: null, M: v > 1 ? CENTER[z] : null, spawn: null, known: null, bag: [], cap: 0, adj: 0, caps: 0, caught: 0, esc: 0, escR: 0, safe: 0, news: [], ears: [], facts: [], found: [], see: null, ...(now4 && { cam: RULES.cctv, rest: false }) })) };
     const all = [0, 1, 2, 3, 4, 5], alive = () => all.filter(t => !S.T[t].esc);
