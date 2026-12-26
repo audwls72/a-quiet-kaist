@@ -26,7 +26,7 @@ async function draw(d) {
   g.fillStyle = C.pan; g.fillRect(60, top, W - 120, 54 + d.rows.length * 50);
   ['순위', '자료', '포획', '탈출', '총점'].forEach((s, i) => text(s, X[i], top + 38, 25, { c: C.dim, a: i ? 'right' : 'left' }));
   d.rows.forEach((r, i) => { const y = top + 88 + i * 50, c = r.me ? C.me : C.ink; g.fillStyle = C.line; g.fillRect(84, y - 36, W - 168, 1); [`${r.rank}위  ${r.team}`, r.bag, r.cap, r.esc, r.sum].forEach((s, j) => text(String(s), X[j], y, 30, { c, w: r.me || j === 4 ? 700 : 400, a: j ? 'right' : 'left' })); });
-  const y = top + 54 + d.rows.length * 50 + 24; if (art) { const h = Math.min(HT - 74 - y, 960 * 878 / 1396), w = h * 1396 / 878; g.drawImage(art, (W - w) / 2, y, w, h); }
+  const y = top + 54 + d.rows.length * 50 + 24; if (art) { const h = Math.min(HT - 74 - y, 960 / d.ratio), w = h * d.ratio; g.drawImage(art, (W - w) / 2, y, w, h); }
   text(`게임 번호 ${d.code}`, 60, HT - 28, 26, { c: C.dim }); text('audwls72.github.io/a-quiet-kaist', W - 60, HT - 28, 24, { c: C.dim, a: 'right' });
   return cv;
 }
