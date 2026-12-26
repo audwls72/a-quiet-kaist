@@ -15,7 +15,7 @@ const person = (x, y, c, s = 1, n = '') => `<g transform="translate(${x} ${y}) s
 const beast = (x, y, c, n = '', s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><g fill="none" stroke-linecap="round" stroke-linejoin="round">${[['#191412', 11], [c, 6]].map(([k, w]) => `<path d="M-10 -4L-29 -17L-36 8M10 -4L29 -17L36 8M-10 6L-25 6L-27 29M10 6L25 6L27 29" stroke="${k}" stroke-width="${w}"/>`).join('')}</g><path d="M-17 -8Q-17 -27 0 -27Q17 -27 17 -8Q17 14 0 22Q-17 14 -17 -8Z" fill="${c}" stroke="#191412" stroke-width="3"/>${n ? `<text y="6" text-anchor="middle" font-size="25" font-weight="700" fill="#1f0904">${n}</text>` : '<path d="M-9 -12Q0 -20 9 -12M-9 -3Q0 -11 9 -3M0 -3V12" fill="none" stroke="#191412" stroke-width="3"/>'}</g>`;
 // o: v(룰 번호), k, close, beasts[6], me{R,M,spawn,known,found[]}, cells{칸:종류}, sel, see[], zone[6], common, all(모든 조의 말과 자료). 바닥은 board.js가 그린다
 function map(o) {
-  const B = BOARD.of(o.v), { POS, M } = B, at = {}, spot = c => at[c] ??= { M: [], R: [], low: [] }, ME = 'var(--me)', INK = '#0d1015';
+  const B = BOARD.of(o.v, o.tall), { POS, M } = B, big = B.tall ? 1.3 : 1, { x: edge, y: top } = BOARD.frame(B, o.k), at = {}, spot = c => at[c] ??= { M: [], R: [], low: [] }, ME = 'var(--me)', INK = '#0d1015';
   (o.beasts || []).forEach((c, t) => { if (c && t !== o.mt) spot(c).M.push({ c: 'var(--red)', n: t + 1 }); });
   for (const q of o.see || []) if (POS[q.c]) spot(q.c)[q.p].push(q.p === 'R' ? { c: '#ffc9bd', n: nm(+q.u) } : { c: '#ffa594', n: +q.u + 1 });
   if (o.all) {                              // 관리자 모드, 모든 조 정보 보기, 결과 사진
@@ -30,21 +30,21 @@ function map(o) {
   }
   let h = BOARD.ground(B, { ...o, me: ME }), pieces = '', labels = '';
   for (const { id } of [...M.NODES].sort((a, b) => POS[a.id].y - POS[b.id].y)) {
-    const { x, y } = POS[id], q = at[id], out = M.EXITS.includes(id) && M.isSafe(id) ? 34 : 0;
+    const { x, y } = POS[id], q = at[id], r = B.R, out = M.EXITS.includes(id) && M.isSafe(id) ? 34 : 0;
     h += BOARD.cell(B, id, o.k, { can: o.cells?.[id], sel: o.sel === id, soon: o.close?.includes(id), me: ME, red: 'var(--red)' }); labels += BOARD.num(B, id, o.k, o.sel === id);
     if (!q || !M.isOpen(id, o.k)) continue;
-    q.M.forEach((m, i) => { pieces += beast(x + (i - (q.M.length - 1) / 2) * 62, y - 62 - i % 2 * 10, m.c, m.n, 1.25); });
-    q.R.forEach((m, i) => { pieces += person(x - 60 - out - i * 38, y + 4, m.c, 1.35, m.n); });
-    q.low.forEach(([t, bg, ink], i) => { const w = [...t].reduce((a, c) => a + (c > '~' ? 27 : 16), 18), v = y + 56 + i * 32; labels += `<rect x="${x - w / 2}" y="${v - 17}" width="${w}" height="34" rx="6" fill="${bg}" stroke="${INK}" stroke-width="2"/><text x="${x}" y="${v + 9}" text-anchor="middle" font-size="27" font-weight="700" fill="${ink}">${t}</text>`; });
+    q.M.forEach((m, i) => { pieces += beast(x + (i - (q.M.length - 1) / 2) * 66 * big, Math.max(top + 44 * big, y - r - 20 * big - i % 2 * 10), m.c, m.n, 1.45 * big); });
+    q.R.forEach((m, i) => { const side = B.tall && x < edge + 150 ? 1 : -1; pieces += person(x + side * (r + 14 + out + i * 42 * big), y + 4, m.c, 1.65 * big, m.n); });
+    q.low.forEach(([t, bg, ink], i) => { const w = [...t].reduce((a, c) => a + (c > '~' ? 27 : 16), 18) * big, v = y + r + 6 + i * 32 * big; labels += `<rect x="${x - w / 2}" y="${v - 17 * big}" width="${w}" height="${34 * big}" rx="6" fill="${bg}" stroke="${INK}" stroke-width="2"/><text x="${x}" y="${v + 9 * big}" text-anchor="middle" font-size="${27 * big}" font-weight="700" fill="${ink}">${t}</text>`; });
   }
-  return `<div class="mapbox">${BOARD.svg(B, h + pieces + labels)}</div>`;
+  return `<div class="mapbox">${BOARD.svg(B, h + pieces + labels, BOARD.frame(B, o.k))}</div>`;
 }
 const inCommon = v => v.pub?.z ? v.esc.filter(x => !x).length - v.pub.z.reduce((a, b) => a + b, 0) : 0;   // 구역별 팀 수에 들어가지 않은 팀은 공동구역에 있다
 // 다른 조의 점수는 라운드를 시작할 때 공개된 값이고, 우리 조 점수는 바로 바뀐다
 const teamStrip = (v, mine) => `<div class="teams">${(v.order.length ? [...v.order, ...[0, 1, 2, 3, 4, 5].filter(t => !v.order.includes(t))] : [0, 1, 2, 3, 4, 5]).map(t => `<div class="tm ${v.turn === t ? 'on' : ''} ${mine === t ? 'mine' : ''} ${v.esc[t] ? 'end' : ''}">${nm(t)}<b>${t === mine && v.r ? fmt(score(v.T, v.v)) + '점' : v.pub ? fmt(v.pub.s[t]) + '점' : '0점'}</b><span class="sm dim">${v.esc[t] ? `${v.esc[t]}번째 탈출` : v.turn === t ? '지금 차례' : v.done.includes(t) ? '차례 끝' : v.order.includes(t) ? `${v.order.indexOf(t) + 1}번째` : e(ZONES[v.zones[t]])}</span></div>`).join('')}</div>`;
 
 // ── 조 화면 ──
-let sel = null, tab = 'move';
+let sel = null, tab = '';
 function teamView(t) {
   const S = H.G.S, T = S.T[t];
   return { t, g: H.seed, v: S.v, r: S.r, k: S.k, stage: S.stage, turn: S.turn, order: S.order, done: S.done, pub: S.pub, esc: S.T.map(x => x.esc), zones: S.T.map(x => x.z), rank: S.rank,
@@ -53,7 +53,8 @@ function teamView(t) {
 }
 function promptOf(v) {
   const p = v.ps[0]; if (!p) return { p: null };
-  const cells = {}; if (p.kind === 'research') { p.walk.forEach(c => cells[c] = 'ok'); p.run.forEach(c => cells[c] = 'hot'); }
+  const cells = {};
+  if (p.kind === 'research') { if (tab !== 'run') p.walk.forEach(c => cells[c] = 'ok'); if (tab !== 'walk') p.run.forEach(c => cells[c] = 'hot'); }
   else if (p.kind === 'beast') { p.cells.forEach(c => cells[c] = tab === 'attack' ? 'hot' : 'ok'); if (tab === 'attack') cells[p.from] = 'hot'; } else p.cells?.forEach(c => cells[c] = 'ok');
   return { p, cells };
 }
@@ -61,47 +62,58 @@ const chips = (l, k) => `<div class="cells">${l.map(c => btn(`${k}:${e(c)}`, cn(
 // 부가 설명은 넣지 않는다. 고르는 데 꼭 필요한 글만 짧게 쓴다
 function promptHTML(v, p) {
   const N = RULES.noise, T = v.T;
-  if (!p) { const wait = v.stage === 'end' ? `<h2>${v.rank.find(x => x.t === v.t).rank}위로 끝났어요</h2><p>총점 ${fmt(v.rank.find(x => x.t === v.t).s)}점입니다.</p>` : T.esc ? '<h2>탈출했어요</h2>' : v.stage === 'setup' ? '<h2>다른 조를 기다리는 중</h2>' : v.stage === 'order' ? '<h2>순서 정하기</h2>' : v.stage === 'reveal' ? `<h2>${v.r}라운드 공개</h2>` : v.turn >= 0 ? `<h2>${nm(v.turn)} 차례</h2><p>${v.done.includes(v.t) ? '이번 라운드 차례를 마쳤어요.' : v.turn === v.t ? '' : `우리는 ${v.order.slice(v.order.indexOf(v.turn)).indexOf(v.t)}번째 뒤예요.`}</p>` : '<h2>판정 중</h2>'; return wait; }
-  const old = v.v < 4, cam = p.cctv ? `<div><div class="tip"><span>CCTV로 볼 구역</span><span class="dim">${old ? `소리 ${N.cctv}칸` : '1회용, 액션과 따로'}</span></div><div class="cells">${ZONES.map((z, i) => btn('cctv:' + i, z, '', `aria-pressed="${sel === 'cctv:' + i}"`)).join('')}</div></div>` : '';
-  let h = '', go = '';
+  if (!p) { const wait = v.stage === 'end' ? `<h2>${v.rank.find(x => x.t === v.t).rank}위로 끝났어요</h2><p>총점 ${fmt(v.rank.find(x => x.t === v.t).s)}점입니다.</p>` : T.esc ? '<h2>탈출했어요</h2>' : v.stage === 'setup' ? '<h2>다른 조를 기다리는 중</h2>' : v.stage === 'order' ? '<h2>순서 정하기</h2>' : v.stage === 'reveal' ? `<h2>${v.r}라운드 공개</h2>${v.pub.drop ? `<p>기밀 자료 ${rulesOf(v.v).drops}개가 떨어졌어요.</p>` : ''}` : v.turn >= 0 ? `<h2>${nm(v.turn)} 차례</h2><p>${v.done.includes(v.t) ? '이번 라운드 차례를 마쳤어요.' : v.turn === v.t ? '' : ago(v) === 1 ? '다음이 우리 차례예요.' : `${ago(v)}번째 뒤가 우리 차례예요.`}</p>` : '<h2>판정 중</h2>'; return wait; }
+  const old = v.v < 4, cam = tab === 'cctv' ? `<div class="cells zones">${mapOf(v.v).ZONES.map((z, i) => btn('cctv:' + i, z, '', `aria-pressed="${sel === 'cctv:' + i}"`)).join('')}</div>` : '';
+  let h = '', go = ''; const [a, c] = (sel || '').split(':');
+  const act = (k, name, note, off) => btn('act:' + k, `${name}<span class="sm">${note}</span>`, '', `aria-pressed="${tab === k}" ${off ? 'disabled' : ''}`);
   if (p.kind === 'research') {
-    const [a, c] = (sel || '').split(':');
-    h = `<h2>연구팀 액션</h2>${T.safe >= v.r ? '<p class="dim">이번 라운드에는 잡히지 않아요.</p>' : ''}${T.rest ? '<p class="warn">괴생명체는 이번 차례에 쉬어요.</p>' : ''}<div class="acts"><div><div class="tip"><span>걷기</span><span class="dim">소리 ${N.walk}칸</span></div>${chips(p.walk, 'walk')}</div>
-    <div><div class="tip"><span>달리기</span><span class="dim">소리 ${N.run}칸</span></div>${p.run.length ? chips(p.run, 'run') : '<p class="dim">갈 수 있는 칸이 없어요.</p>'}</div>
-    <div class="g2">${btn('stay', '대기<br><span class="sm">소리 없음</span>', '', `aria-pressed="${sel === 'stay'}"`)}${btn('search', `획득<br><span class="sm">소리 ${N.search}칸</span>`, '', `aria-pressed="${sel === 'search'}"`)}${btn('detect', `조사<br><span class="sm">소리 ${N.detect}칸</span>`, 'w', `aria-pressed="${sel === 'detect'}"`)}</div>
-    ${cam}</div>`;
-    go = a === 'walk' ? `${euro(c)} 걷기` : a === 'run' ? `${euro(c)} 달리기` : a === 'stay' ? '대기하기' : a === 'search' ? `${say(T.R)}에서 자료 획득하기` : a === 'detect' ? `${say(T.R)}에서 조사하기` : a === 'cctv' ? `${ZONES[c]} CCTV 보기` : '';
-    if (a === 'run') h += `<p class="warn">1칸 안에 괴생명체가 있으면 잡혀요.</p>`;
+    h = `<h2>연구팀 액션</h2>${T.safe >= v.r ? '<p class="dim sm">이번 라운드에는 잡히지 않아요.</p>' : ''}${T.rest ? '<p class="warn sm">괴생명체는 이번 차례에 쉬어요.</p>' : ''}<div class="acts ${p.cctv ? old ? 'n6' : 'n6 one' : 'n5'}">${act('walk', '걷기', `소리 ${N.walk}칸`)}${act('run', '달리기', `소리 ${N.run}칸`, !p.run.length)}${act('search', '획득', `소리 ${N.search}칸`)}${act('detect', '조사', `소리 ${N.detect}칸`)}${act('stay', '대기', '무음')}${p.cctv ? act('cctv', 'CCTV', old ? `소리 ${N.cctv}칸` : '1회용') : ''}</div>`
+      + (tab === 'walk' ? chips(p.walk, 'walk') : tab === 'run' ? chips(p.run, 'run') + (T.safe >= v.r ? '' : '<p class="warn sm">1칸 안에 괴생명체가 있으면 잡혀요.</p>') : cam);
+    go = a === 'walk' ? `${euro(c)} 걷기` : a === 'run' ? `${euro(c)} 달리기` : a === 'stay' ? '대기하기' : a === 'search' ? `${say(T.R)}에서 자료 획득하기` : a === 'detect' ? `${say(T.R)}에서 조사하기` : a === 'cctv' ? `${mapOf(v.v).ZONES[c]} CCTV 보기` : '';
   } else if (p.kind === 'beast') {
-    const [a, c] = (sel || '').split(':');
-    h = `<h2>괴생명체 액션</h2><div class="acts">${btn('auto', '자율 행동<br><span class="sm">절반 대기</span>', '', `aria-pressed="${sel === 'auto'}"`)}
-    <div class="g2">${btn('tab:move', `직접 이동<br><span class="sm">소리 ${N.command}칸</span>`, '', `aria-pressed="${tab === 'move'}"`)}${btn('tab:attack', `공격<br><span class="sm">소리 ${N.command}칸</span>`, '', `aria-pressed="${tab === 'attack'}"`)}</div>${chips(tab === 'move' ? p.cells : [p.from, ...p.cells], tab)}${cam}</div>`;
-    go = a === 'cctv' ? `${ZONES[c]} CCTV 보기` : a === 'auto' ? '자율 행동으로 두기' : a === 'move' ? `${euro(c)} 이동 명령` : a === 'attack' ? `${c} 공격 명령` : '';
-  } else if (p.kind === 'foe') { h = `<h2>싸울 상대 고르기</h2><div class="cells acts">${p.teams.map(t => btn('foe:' + t, nm(t) + ' 괴생명체', '', `aria-pressed="${sel === 'foe:' + t}"`)).join('')}</div>`; go = sel ? `${nm(+sel.split(':')[1])}와 싸우기` : ''; }
+    h = `<h2>괴생명체 액션</h2><div class="acts ${!old && p.cctv ? 'n4' : 'n3'}">${act('move', '직접 이동', `소리 ${N.command}칸`)}${act('attack', '공격', `소리 ${N.command}칸`)}${act('auto', '자율 행동', '절반 대기')}${!old && p.cctv ? act('cctv', 'CCTV', '1회용') : ''}</div>`
+      + (tab === 'cctv' ? cam : tab === 'auto' ? '' : chips(tab === 'attack' ? [p.from, ...p.cells] : p.cells, tab));
+    go = a === 'cctv' ? `${mapOf(v.v).ZONES[c]} CCTV 보기` : a === 'auto' ? '자율 행동으로 두기' : a === 'move' ? `${euro(c)} 이동 명령` : a === 'attack' ? `${c} 공격 명령` : '';
+  } else if (p.kind === 'foe') { h = `<h2>싸울 상대 고르기</h2><div class="cells">${p.teams.map(t => btn('foe:' + t, nm(t) + ' 괴생명체', '', `aria-pressed="${sel === 'foe:' + t}"`)).join('')}</div>`; go = sel ? `${nm(+sel.split(':')[1])}와 싸우기` : ''; }
   else {
     const q = { spawn: ['연구팀 시작 칸 고르기', `잡히면 이 칸으로 돌아와요.${p.beast ? ` 괴생명체는 ${p.beast}에서 시작해요.` : ''}`], relocate: [`${p.piece === 'R' ? '연구팀' : '괴생명체'} 옮기기`, `${iga(p.from)} 봉쇄됐어요.`], respawn: ['돌아올 칸 고르기', '스폰 지점이 봉쇄됐어요.'], push: ['싸움에서 이겼어요', `${nm(p.loser)} 괴생명체(${p.from})를 어디로 보낼까요?`] }[p.kind];
-    const c = sel?.split(':')[1]; h = `<h2>${q[0]}</h2><p class="dim">${e(q[1])}</p><div class="acts">${chips(p.cells, 'cell')}</div>`; go = c ? `${euro(c)} 정하기` : '';
+    h = `<h2>${q[0]}</h2><p class="dim sm">${e(q[1])}</p>${chips(p.cells, 'cell')}`; go = c ? `${euro(c)} 정하기` : '';
   }
-  return h + btn('ok', e(go || '고르면 여기를 누르세요'), sel?.startsWith('run') || sel?.startsWith('attack') ? 'hot' : 'go', go ? '' : 'disabled');
+  return h + btn('ok', e(go || (p.kind === 'research' && !tab ? '액션을 고르세요' : '칸을 고르세요')), sel?.startsWith('run') || sel?.startsWith('attack') ? 'hot' : 'go', go ? '' : 'disabled');
 }
 function answerOf(p) { const [a, c] = sel.split(':'); if (a === 'cctv') return p.kind === 'beast' ? { b: a, z: +c } : { a, z: +c }; if (p.kind === 'research') return c ? { a, v: c } : { a }; if (p.kind === 'beast') return c ? { b: a, v: c } : { b: a }; return p.kind === 'foe' ? +c : c; }
 // 들은 소리 표: 우리 말 둘이 각각 들은 거리. 번호는 화면에 나온 순서일 뿐 난 순서가 아니다 (룰북 9-3)
 const far = (d, c) => `<span class="${d === null ? 'no' : ''}">${d === null ? '못 들음' : `<b>${d}칸</b>`} <i>${cn(c)}</i></span>`;
 const earRow = x => x.l.length ? x.l.map((q, i) => `<div class="ear"><span>${nm(x.t)}${x.l.length > 1 ? ` <i>소리 ${i + 1}</i>` : ''}</span>${far(q.a, q.R)}${far(q.b, q.M)}</div>`).join('') : `<div class="ear none"><span>${nm(x.t)}</span><span class="no">들리지 않음</span></div>`;
 const byRound = (l, f) => l.map((x, i) => (x.r !== l[i - 1]?.r ? `<h4 class="rd">${x.r ? x.r + '라운드' : '게임 준비'}</h4>` : '') + f(x)).join('');
-let lastP = null, lastScroll = '';
+const ago = v => v.order.indexOf(v.t) - v.order.indexOf(v.turn);
+const slim = matchMedia('(max-width:620px)'); slim.addEventListener('change', () => draw());   // 핸드폰에서는 세로로 긴 맵을 쓴다
+let pane = 'map', wide = true, menu = false, lastEar = 0, lastP = null, lastScroll = '', center = [.5, .5];   // 핸드폰에서만: 기록 보기, 맵 전체 보기(끄면 확대), 메뉴
 function drawTeam(v, close) {
-  const { p, cells } = promptOf(v); const pk = p ? p.id + '-' + v.g : null; if (sel && p && !valid(p, answerOf(p))) sel = null; if (pk !== lastP) { sel = null; tab = 'move'; lastP = pk; }
-  const T = v.T, sc = sel?.split(':')[1], old = app.querySelector('.mapbox')?.scrollLeft, { normal, secret } = rulesOf(v.v), B = BOARD.of(v.v), count = k => T.bag.filter(x => x === k).length;
-  const ears = v.ears.slice().reverse(), news = v.news.slice().reverse();
-  render(`<div class="team"><header><h1 class="me">${nm(v.t)}</h1><p>${v.r ? `${v.r}라운드 · ${v.k}페이즈` : e(ZONES[T.z]) + '에서 시작'}</p><span class="clock big" id="clk"></span>${close.h ?? close}</header>${close.bar || ''}${teamStrip(v, v.t)}
-  <div class="cols"><div class="stack">${map({ v: v.v, k: v.k, common: inCommon(v), close: v.pub?.close, beasts: close.all ? null : v.pub?.M, all: close.all, allM: 1, me: T.esc ? null : T, mt: v.t, mz: v.r ? -1 : T.z, cells: cells, sel: B.POS[sc] ? sc : null, see: T.see?.l, zone: v.pub?.z })}
-  <section class="pan"><h3>우리 조 기록</h3><p style="margin-bottom:8px">일반 ${count(normal)}개, 기밀 ${count(secret)}개, 포획 ${fmt(T.cap)}점</p><div class="list">${byRound(news, n => `<p class="${n.hot ? 'new' : 'dim'}">${e(n.m)}</p>`)}</div></section></div>
-  <div class="stack"><section class="pan stack" aria-live="polite">${close.panel || promptHTML(v, p)}</section><section class="pan p-ear" ${v.r ? '' : 'hidden'}><div class="ear top"><b>들은 소리</b><span>우리 연구팀</span><span>우리 괴생명체</span></div><div class="list">${byRound(ears, earRow)}</div></section></div></div></div>`);
-  const m = app.querySelector('.mapbox'), foc = T.M && p?.kind === 'beast' ? T.M : T.R || cells && Object.keys(cells)[0], key = pk + foc;
-  if (m.scrollWidth > m.clientWidth) m.scrollLeft = key !== lastScroll && foc ? (B.POS[foc].x - B.x) / B.w * m.scrollWidth - m.clientWidth / 2 : old || 0; lastScroll = key;
-  onB = b => { if (b === 'ok') { if (!p || !sel) return; const a = answerOf(p); advance(p.id, a); return; }
-    if (b.startsWith('tab:')) { tab = b.slice(4); sel = null; } else if (b.startsWith('c:')) { const c = b.slice(2); sel = p.kind === 'research' ? (p.walk.includes(c) ? 'walk:' : 'run:') + c : p.kind === 'beast' ? tab + ':' + c : 'cell:' + c; } else if (/^(walk|run|stay|search|detect|cctv|auto|move|attack|foe|cell)/.test(b)) sel = b; else return hostB(b); draw(); };
+  const { p, cells } = promptOf(v), pk = p ? p.id + '-' + v.g : null; if (sel && p && !valid(p, answerOf(p))) sel = null; if (pk !== lastP) { sel = null; tab = p?.kind === 'beast' ? 'move' : ''; lastP = pk; if (p) pane = 'map'; }
+  const T = v.T, sc = sel?.split(':')[1], { normal, secret } = rulesOf(v.v), tall = slim.matches, B = BOARD.of(v.v, tall), count = k => T.bag.filter(x => x === k).length;
+  const ears = v.ears.slice().reverse(), news = v.news.slice().reverse(), nowR = p ? v.r : news[0]?.r, now = nowR && !sel ? news.filter(n => n.r === nowR).slice(0, p ? 1 : 2).reverse() : [];
+  render(`<div class="team ${wide ? 'wide' : ''}" data-pane="${pane}"><header class="${p ? 'my' : ''}"><h1 class="me">${nm(v.t)}</h1><p>${v.r ? `${v.r}라운드<span class="ph"> · ${v.k}페이즈</span>` : e(ZONES[T.z]) + '에서 시작'}</p>${v.r ? `<p class="bag">일반 <b>${count(normal)}</b> 기밀 <b>${count(secret)}</b></p>` : ''}<span class="clock big" id="clk"></span>${btn('menu', '메뉴', 'sub menub', `aria-expanded="${menu}"`)}${close.h ?? close}</header><div class="barbox ${menu ? 'open' : ''}">${close.bar || ''}</div>${teamStrip(v, v.t)}
+  <div class="cols"><div class="p-map">${map({ tall, v: v.v, k: v.k, common: inCommon(v), close: v.pub?.close, beasts: close.all ? null : v.pub?.M, all: close.all, allM: 1, me: T.esc ? null : T, mt: v.t, mz: v.r ? -1 : T.z, cells: cells, sel: B.POS[sc] ? sc : null, see: T.see?.l, zone: v.pub?.z })}${tall ? `<div class="tools2">${btn('pane:log', '기록')}${BOARD.legend(B, v.k)}${btn('wide', wide ? '확대' : '전체')}</div>` : ''}</div>
+  <section class="pan p-log"><div class="lh"><h3>우리 조 기록</h3>${btn('pane:map', '닫기', 'sub')}</div><p style="margin-bottom:8px">일반 ${count(normal)}개, 기밀 ${count(secret)}개, 포획 ${fmt(T.cap)}점</p><div class="list">${byRound(news, n => `<p class="${n.hot ? 'new' : 'dim'}">${e(n.m)}</p>`)}</div></section>
+  <section class="pan stack dock ${p || close.panel ? 'act' : ''}" aria-live="polite">${now.length ? `<div class="now">${now.map(n => `<p class="${n.hot ? 'new' : 'dim'}">${e(n.m)}</p>`).join('')}</div>` : ''}${close.panel || promptHTML(v, p)}</section>
+  <section class="pan p-ear" ${v.r ? '' : 'hidden'}><div class="ear top"><b>들은 소리</b><span>우리 연구팀</span><span>우리 괴생명체</span></div><div class="list">${byRound(ears, earRow)}</div></section></div></div>`);
+  // 확대했을 때는 우리 말이 가운데 오게 하고, 손으로 옮긴 뒤에는 그 자리를 지킨다
+  const m = app.querySelector('.mapbox'), foc = T.M && p?.kind === 'beast' ? T.M : T.R || cells && Object.keys(cells)[0], key = pk + foc + wide + tall; let hand = false;
+  if (foc && key !== lastScroll) { lastScroll = key; const q = B.POS[foc], f = BOARD.frame(B, v.k); center = [(q.x - f.x) / f.w, (q.y - f.y) / f.h]; }
+  m.scrollLeft = center[0] * m.scrollWidth - m.clientWidth / 2; m.scrollTop = center[1] * m.scrollHeight - m.clientHeight / 2;
+  m.onpointerdown = m.onwheel = () => { hand = true; };
+  m.onscroll = () => { if (hand) center = [(m.scrollLeft + m.clientWidth / 2) / m.scrollWidth, (m.scrollTop + m.clientHeight / 2) / m.scrollHeight]; };
+  if (lastEar !== ears[0]?.n) { lastEar = ears[0]?.n; app.querySelector('.p-ear .list').scrollTop = 0; }   // 새 소리가 들리면 맨 위(가장 최근)를 보여 준다
+  onB = b => {
+    const [a, c] = b.split(':');
+    if (b === 'ok') { if (p && sel) advance(p.id, answerOf(p)); return; }
+    if (a === 'pane') pane = c; else if (b === 'wide') wide = !wide; else if (b === 'menu') menu = !menu;
+    else if (a === 'act') { tab = c; sel = c === 'stay' || c === 'search' || c === 'detect' || c === 'auto' ? c : null; }
+    else if (a === 'c') { if (!p) return; if (p.kind === 'research') { tab = p.walk.includes(c) ? 'walk' : 'run'; sel = tab + ':' + c; } else if (p.kind === 'beast') { if (tab !== 'attack') tab = 'move'; sel = tab + ':' + c; } else sel = 'cell:' + c; }
+    else if (/^(walk|run|cctv|move|attack|foe|cell)$/.test(a)) sel = b; else { menu = false; return hostB(b); }
+    draw();
+  };
 }
 
 // ── 진행 ──
@@ -252,7 +264,7 @@ function drawHome() {
   <section class="stack"><h2>목표</h2><p>다른 조의 괴생명체를 피해 자료를 모으고, 13라운드부터 가운데 탈출구로 나가세요.</p><p>일반 자료 ${RULES.normal}점, 기밀 자료 ${RULES.secret}점, 포획 ${RULES.capture}점, 탈출 순서대로 ${RULES.escape.join('·')}점</p></section></div></div>`);
   onB = b => b === 'resume' ? start(so) : start(null, b === 'start' ? null : +b.slice(3));
 }
-function render(h) { const f = document.activeElement?.dataset?.b, ls = [...app.querySelectorAll('.list,.log')].map(x => x.scrollTop); app.innerHTML = h; if (f) app.querySelector(`[data-b="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); app.querySelectorAll('.list,.log').forEach((x, i) => { x.scrollTop = ls[i] || 0; }); }
+function render(h) { const f = document.activeElement?.dataset?.b, ls = [...app.querySelectorAll('.list,.log,.barbox')].map(x => x.scrollTop); app.innerHTML = h; if (f) app.querySelector(`[data-b="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); app.querySelectorAll('.list,.log,.barbox').forEach((x, i) => { x.scrollTop = ls[i] || 0; }); }
 function draw() { mode === 'home' ? drawHome() : drawPlay(); }
 app.addEventListener('click', ev => { const b = ev.target.closest('[data-b]'), c = ev.target.closest('[data-c]'); if (b) onB?.(b.dataset.b); else if (c) onB?.('c:' + c.dataset.c); });
 draw();
