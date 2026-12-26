@@ -44,3 +44,9 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{padding:7px 4px;t
 @media(prefers-reduced-motion:no-preference){.can .ring{animation:pu 1.5s ease-in-out infinite}@keyframes pu{50%{stroke-opacity:.35}}}
 
 @media(min-width:621px){.tools button{min-width:0;font-size:15px}}
+/* 플레이 인증 */
+[hidden]{display:none!important}
+input{font:inherit;color:var(--ink);background:var(--pan2);border:2px solid var(--line);border-radius:9px;min-height:46px;padding:8px 12px;width:100%}
+.cert{display:block;width:100%;height:auto;border-radius:9px;-webkit-touch-callout:default}
+a.btn{display:block;text-align:center;font-weight:700;color:#1c1512;background:var(--red);border-radius:9px;padding:12px 14px;text-decoration:none}
+@media(max-width:940px){.board.over>.stack:last-child{order:-1}}

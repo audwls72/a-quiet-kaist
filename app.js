@@ -3,7 +3,7 @@ const { RULES, ZONES, NODES, EDGES, EXITS, CCTV, isOpen, zoneOf, fmt, nm, create
 const app = document.getElementById('app'), XY = Object.fromEntries(NODES.map(n => [n.id, n]));
 const e = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mem = {}, box = (st, k) => ({ get() { try { return JSON.parse(st()[k] ?? 'null'); } catch { return mem[k] ?? null; } }, set(v) { mem[k] = v; try { v === null ? st().removeItem(k) : st().setItem(k, JSON.stringify(v)); } catch {} } });
-const store = box(() => localStorage, 'aqk-solo-v1');
+const store = box(() => localStorage, 'aqk-solo-v1'), myName = box(() => localStorage, 'aqk-name');
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const btn = (b, t, c = '', x = '') => `<button data-b="${b}" class="${c}" ${x}>${t}</button>`;
 let mode = 'home', H = null, onB = null;
@@ -94,9 +94,9 @@ function drawTeam(v, close) {
 }
 
 // ── 진행 ──
-function save() { store.set({ seed: H.seed, v: H.v, log: H.log, el: H.el, rt: H.rt, timer: H.timer, all: H.all, me: H.me, fast: H.fast }); }
+function save() { store.set({ seed: H.seed, v: H.v, log: H.log, el: H.el, rt: H.rt, timer: H.timer, all: H.all, me: H.me, fast: H.fast, fin: H.fin }); }
 function start(s, me = s?.me ?? null) {     // me: 내가 맡은 조. null이면 여섯 조를 모두 직접 움직인다
-  H = { seed: s?.seed ?? (Math.random() * 2 ** 31 | 0), v: s?.seed === undefined ? AQK.VERSION : s.v || 1, log: s?.log || [], el: s?.el || 0, rt: s?.rt || {}, tm: null, pause: false, order: [], timer: !!s?.timer, all: !!s?.all, admin: false, tool: 'R', at: 0, cell: null, msg: '', me, fast: !!s?.fast };
+  H = { seed: s?.seed ?? (Math.random() * 2 ** 31 | 0), v: s?.seed === undefined ? AQK.VERSION : s.v || 1, log: s?.log || [], el: s?.el || 0, rt: s?.rt || {}, tm: null, pause: false, order: [], timer: !!s?.timer, all: !!s?.all, admin: false, tool: 'R', at: 0, cell: null, msg: '', me, fast: !!s?.fast, fin: s?.fin || 0 };
   mode = 'play'; rebuild(); sync();
 }
 const isBot = p => H.me !== null && p.who !== 'host' && p.who !== H.me;
@@ -107,10 +107,10 @@ function runBots() {                       // 컴퓨터 조의 차례를 하나�
   botT = setTimeout(() => { if (H === g && !H.pause && !H.admin && H.G.pending().includes(p)) advance(p.id, BOT.choose(BOT.view(H.G.S, p.who), p), 1); }, wait);
 }
 function rebuild() { H.G = create(H.seed, H.v); for (const [i, v] of H.log) i ? H.G.answer(i, v) : H.G.edit(v); }
-function edit(o) { H.msg = H.G.edit(o); if (!H.msg) { H.log.push([0, o]); H.order = H.order.filter(t => !H.G.S.T[t].esc); const S = H.G.S; if (S.stage === 'end' && !H.rt.end) H.rt.end = H.el; if (!H.rt[S.r]) H.rt[S.r] = H.el; } sync(); }
+function edit(o) { H.msg = H.G.edit(o); if (!H.msg) { H.log.push([0, o]); H.order = H.order.filter(t => !H.G.S.T[t].esc); const S = H.G.S; if (S.stage === 'end' && !H.rt.end) { H.rt.end = H.el; H.fin = Date.now(); } if (!H.rt[S.r]) H.rt[S.r] = H.el; } sync(); }
 function advance(id, v, bot) {
   if (!H.G.answer(id, v)) return; H.log.push(bot ? [id, v, 1] : [id, v]); H.order = [];
-  const S = H.G.S; if (S.r && !H.rt[S.r]) H.rt[S.r] = H.el; if (S.stage === 'end' && !H.rt.end) H.rt.end = H.el;
+  const S = H.G.S; if (S.r && !H.rt[S.r]) H.rt[S.r] = H.el; if (S.stage === 'end' && !H.rt.end) { H.rt.end = H.el; H.fin = Date.now(); }
   sync();
 }
 function sync() {                          // 지금 단계에 맞는 제한 시간
@@ -145,11 +145,39 @@ function drawPlay() {
   if (p && p.who !== 'host') return drawTeam(teamView(p.who), { h: '', bar: soloBar(), all: H.all ? { T: S.T, items: S.items } : null });
   const v = teamView(0), wasOpen = [...app.querySelectorAll('details[open]')].map(d => d.id);
   render(`<header><h1>A Quiet KAIST</h1><p class="big" style="font-size:24px">${S.r} / ${RULES.rounds}라운드 · ${S.k}페이즈</p><span class="clock big" id="clk"></span></header>${soloBar()}${teamStrip(v, -1)}
-  <div class="board"><div class="stack">${map({ k: S.k, close: S.pub?.close, beasts: S.pub?.M, all: H.all ? { T: S.T, items: S.items } : null, allM: 0, zone: S.pub?.z, mz: -1 })}</div><div class="stack"><section class="pan stack" aria-live="polite">${hostPanel()}</section>
+  <div class="board ${S.stage === 'end' ? 'over' : ''}"><div class="stack">${map({ k: S.k, close: S.pub?.close, beasts: S.pub?.M, all: H.all ? { T: S.T, items: S.items } : null, allM: 0, zone: S.pub?.z, mz: -1 })}</div><div class="stack"><section class="pan stack" aria-live="polite">${hostPanel()}</section>${S.stage === 'end' ? certPanel() : ''}
   <section class="pan"><details id="dr"><summary>모든 조의 행동 기록 (비밀 포함)</summary>${btn('copy', '기록 복사', 'sub')}<div class="log">${e(logText())}</div></details><details id="dn"><summary>새 게임</summary><p class="sm dim" style="margin-bottom:8px">지금 판의 기록이 지워집니다.</p>${btn('new', '새 게임 시작', 'hot')}</details></section></div></div>`);
   for (const d of app.querySelectorAll('details')) d.open = wasOpen.includes(d.id);
-  onB = hostB;
+  onB = hostB; if (S.stage === 'end') makeCert();
 }
+// ── 플레이 인증 ──
+let cert = null, certN = 0, certT = 0;      // cert: 다 그려진 사진 파일. 공유 창은 누른 즉시 열어야 해서 미리 만들어 둔다
+const certPanel = () => `<section class="pan stack"><h2>플레이 인증</h2><label class="stack" style="gap:6px">이름<input id="cname" maxlength="20" autocomplete="name" placeholder="이름을 적으면 사진에 들어가요" value="${e(myName.get() || '')}"></label>
+  <img id="cimg" class="cert" alt="플레이 인증 사진" hidden><p id="cmsg" class="sm dim" role="status">사진을 만들고 있어요.</p>${btn('csave', '인증 사진 저장', 'go', 'disabled')}${btn('cshare', '사진 공유하기', '', 'hidden')}${btn('clog', '게임 로그 저장', 'sub')}</section>`;
+function certData() {
+  const S = H.G.S, mine = H.me === null ? null : S.rank.find(x => x.t === H.me), edits = H.log.filter(x => !x[0]).length, css = getComputedStyle(document.documentElement);
+  const svg = map({ k: S.k, all: { T: S.T, items: S.items }, allM: 1, mz: -1, mt: H.me ?? undefined, me: mine && !S.T[H.me].esc ? { R: S.T[H.me].R, M: S.T[H.me].M } : null }).replace(/^<div[^>]*>|<\/div>$/g, '').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1396" height="878" font-family="sans-serif" ').replace(/var\((--\w+)\)/g, (_, k) => css.getPropertyValue(k).trim());
+  return { name: (myName.get() || '').trim(), title: mine ? `${nm(H.me)} ${mine.rank}위` : `${S.rank.filter(x => x.rank === 1).map(x => nm(x.t)).join(', ')} 우승`, mode: mine ? '컴퓨터 다섯 조와 플레이' : '여섯 조를 모두 직접 플레이',
+    rows: S.rank.map(q => ({ rank: q.rank, team: nm(q.t), bag: q.bag, cap: fmt(q.cap), esc: q.e, sum: fmt(q.s), me: q.t === H.me })),
+    facts: [['끝낸 시각', H.fin ? CERT.when(H.fin) : '기록 없음'], ['플레이 시간', CERT.span(H.rt.end || 0)], ['진행', `${S.r}라운드까지`], ['직접 선택', `${H.log.filter(x => x[0] && !x[2]).length}번`], ...(edits ? [['관리자 수정', `${edits}번`]] : [])], code: CERT.code(H.seed, H.log), map: svg };
+}
+const certFile = (d, ext) => `AQuietKAIST_${d.name.replace(/[^\p{L}\p{N}]+/gu, '_') || '이름없음'}_${d.code}.${ext}`;
+async function makeCert() {
+  const n = ++certN, d = certData(), q = i => document.getElementById(i), b = k => app.querySelector(`[data-b=${k}]`); cert = null; b('csave').disabled = true;
+  try {
+    const cv = await CERT.draw(d), blob = await new Promise(ok => cv.toBlob(ok, 'image/png')); if (n !== certN || !q('cimg')) return;
+    cert = new File([blob], certFile(d, 'png'), { type: 'image/png' }); q('cimg').src = cv.toDataURL('image/png'); q('cimg').hidden = false;
+    q('cmsg').textContent = CERT.kakao ? '카카오톡 안에서는 저장 버튼이 안 될 수 있어요. 안 되면 사진을 길게 누르거나 화면을 캡처하세요.' : '버튼으로 저장이 안 되면 사진을 길게 눌러 저장하세요.';
+    b('csave').disabled = false; b('cshare').hidden = CERT.ios || !CERT.canShare(cert);
+  } catch { if (n === certN && q('cmsg')) q('cmsg').textContent = '사진을 만들지 못했어요. 이 화면을 캡처하거나 게임 로그를 저장하세요.'; }
+}
+function certB(b) {
+  if (b === 'clog') { const d = certData(); return CERT.download(new Blob(['\ufeff' + [`A Quiet KAIST 게임 로그`, `이름: ${d.name || '이름 없음'}`, `결과: ${d.title} (${d.mode})`, ...d.facts.map(f => f.join(': ')), `게임 번호: ${d.code}`, '', ...d.rows.map(r => `${r.rank}위 ${r.team}: 자료 ${r.bag}, 포획 ${r.cap}, 탈출 ${r.esc}, 총점 ${r.sum}`), '', logText(), '', '다시 재생할 때 쓰는 기록', JSON.stringify({ seed: H.seed, v: H.v, me: H.me, log: H.log })].join('\r\n')], { type: 'text/plain' }), certFile(d, 'txt')); }
+  if (!cert) return;
+  // 아이폰은 내려받으면 사진첩이 아니라 파일 앱에 들어가서 공유 창의 "이미지 저장"을 쓴다
+  if ((b === 'cshare' || CERT.ios) && CERT.canShare(cert)) navigator.share({ files: [cert] }).catch(x => { if (x.name !== 'AbortError') CERT.download(cert, cert.name); }); else CERT.download(cert, cert.name);
+}
+app.addEventListener('input', ev => { if (ev.target.id !== 'cname') return; myName.set(ev.target.value); certN++; cert = null; app.querySelector('[data-b=csave]').disabled = true; clearTimeout(certT); certT = setTimeout(() => { if (document.getElementById('cname')) makeCert(); }, 350); });
 const soloBar = () => `<div class="bar row">${H.me === null ? '' : btn('fast', H.fast ? '컴퓨터 빠르게' : '컴퓨터 보통 속도', 'sub', `aria-pressed="${H.fast}"`)}${btn('soloall', H.all ? '모든 조 정보 보는 중' : '모든 조 정보 보기', 'sub', `aria-pressed="${H.all}"`)}${btn('timer', H.timer ? '제한 시간 켜짐' : '제한 시간 꺼짐', 'sub', `aria-pressed="${H.timer}"`)}${H.G.S.stage === 'setup' ? (H.me === null ? btn('rand', '스폰 모두 무작위로', 'sub') : '') : ''}${btn('undo', '되돌리기', 'sub', H.log.length ? '' : 'disabled')}${btn('admin', '관리자 모드', 'sub')}${btn('home', '나가기', 'sub')}</div>${H.all && H.G.S.log.length ? `<p class="last sm">${H.G.S.log.slice(-3).map(l => e(l.m)).join('<br>')}</p>` : ''}`;
 // ── 관리자 모드 ──
 const TOOLS = { R: '연구팀 옮기기', M: '괴생명체 옮기기', spawn: '스폰 바꾸기', items: '자료 놓기' };
@@ -180,6 +208,7 @@ function drawAdmin() {
 }
 const logText = () => H.G.S.log.map(l => `${l.r ? l.r + 'R' : '준비'} ${l.m}`).join('\n');
 function hostB(b) {
+  if (/^c(save|share|log)$/.test(b)) return certB(b);
   const [a, c, c2] = b.split(':'), p = H?.G.pending()[0], t = H?.at;
   if (H && a !== 'c' && !a.startsWith('ed')) H.msg = '';
   if (a === 'admin') { H.admin = true;  H.was = H.pause; H.pause = true; H.at = H.me ?? (p && p.who !== 'host' ? p.who : H.at); H.cell = null; }
@@ -192,14 +221,14 @@ function hostB(b) {
   if (a === 'soloall') { H.all = !H.all; save(); } if (a === 'timer') { H.timer = !H.timer; if (H.tm) H.tm.left = 1000 * (H.tm.kind === 'reveal' ? RULES.revealSec : RULES.turnSec(H.G.S.r)); save(); }
   if (a === 'fast') { H.fast = !H.fast; save(); draw(); return runBots(); }
   if (a === 'home') { clearTimeout(botT); save(); H = null; mode = 'home'; return draw(); }
-  if (a === 'undo') { while (H.log.length > 1 && H.log.at(-1)[2]) H.log.pop(); H.log.pop(); rebuild(); H.tm = null; for (const k in H.rt) if (k === 'end' ? H.G.S.stage !== 'end' : +k > H.G.S.r) delete H.rt[k]; return sync(); }
+  if (a === 'undo') { while (H.log.length > 1 && H.log.at(-1)[2]) H.log.pop(); H.log.pop(); rebuild(); H.tm = null; for (const k in H.rt) if (k === 'end' ? H.G.S.stage !== 'end' : +k > H.G.S.r) delete H.rt[k]; if (!H.rt.end) H.fin = 0; return sync(); }
   if (a === 'next' && p?.kind === 'reveal') { H.pause = false; return advance(p.id, 1); }
   if (a === 'win' && p?.kind === 'fight') return advance(p.id, +c);
   if (a === 'ord') { const t = +c; H.order = H.order.includes(t) ? H.order.filter(x => x !== t) : [...H.order, t]; }
   if (a === 'ordok' && p?.kind === 'order') return advance(p.id, H.order);
   if (a === 'rand') { for (const q of H.G.pending()) advance(q.id, fallback(q)); return; }
   if (a === 'copy') navigator.clipboard?.writeText(logText()).then(() => { const q = app.querySelector('[data-b=copy]'); if (q) q.textContent = '복사했어요'; }).catch(() => {}); if (a === 'copy') return;
-  if (a === 'new') { H.seed = Math.random() * 2 ** 31 | 0; H.v = AQK.VERSION; H.log = []; H.el = 0; H.rt = {}; H.tm = null; H.pause = false; H.order = []; rebuild(); return sync(); }
+  if (a === 'new') { H.seed = Math.random() * 2 ** 31 | 0; H.v = AQK.VERSION; H.log = []; H.el = 0; H.rt = {}; H.fin = 0; H.tm = null; H.pause = false; H.order = []; rebuild(); return sync(); }
   draw();
 }
 
@@ -207,9 +236,9 @@ function hostB(b) {
 function drawHome() {
   const so = store.get(), win = (x, y, n, m, w = 26, h = 30) => Array.from({ length: n * m }, (_, i) => `<rect x="${x + i % n * (w + 14)}" y="${y + Math.floor(i / n) * (h + 18)}" width="${w}" height="${h}" fill="${i === 9 ? '#ffd9a0' : '#1b1614'}"/>`).join('');
   render(`<div class="home"><div class="art"><svg viewBox="0 0 1200 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="1200" height="460" fill="#15100e"/><circle cx="930" cy="96" r="46" fill="#efe3cc"/><circle cx="950" cy="84" r="42" fill="#15100e"/><path d="M0 250H140V200H330V260H520V230H700V280H1200V460H0Z" fill="#211a17"/><path d="M560 120H900V460H560Z" fill="#2b221e"/><path d="M860 120H900V460H860Z" fill="#231b18"/>${win(590, 150, 6, 5)}<path d="M0 400Q300 376 620 398T1200 388V460H0Z" fill="#3a2e27"/><path d="M496 392L830 326V430Z" fill="#ffe7b8" opacity=".22"/>${person(470, 386, '#86dcee', 1.5)}${beast(1010, 352, '#ff5a3c', '', 2.7)}</svg><h1>A Quiet<br>KAIST</h1></div>
-  <div class="in">${so?.log?.length ? `<section class="stack w"><h2>하던 게임</h2>${btn('resume', `${so.me == null ? '여섯 조 모두 직접' : `${nm(so.me)}로 컴퓨터와`} 하던 게임 이어하기`, 'go')}</section>` : ''}<section class="stack"><h2>컴퓨터와 하기</h2><p>내가 맡을 조를 고르세요. 나머지 다섯 조는 컴퓨터가 움직여요. 컴퓨터도 자기 조가 들은 소리와 공개된 정보만 보고 둡니다.</p><div class="g3">${[0, 1, 2, 3, 4, 5].map(t => btn('vs:' + t, nm(t), 'go')).join('')}</div></section>
+  <div class="in">${CERT.kakao ? `<section class="stack w"><h2>다른 브라우저로 열어 주세요</h2><p>카카오톡 안에서는 인증 사진이 저장되지 않을 수 있어요. 시작하기 전에 아래 버튼을 누르거나, 카카오톡 메뉴에서 다른 브라우저로 열기를 고르세요.</p><a class="btn" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">다른 브라우저로 열기</a></section>` : ''}${so?.log?.length ? `<section class="stack w"><h2>하던 게임</h2>${btn('resume', `${so.me == null ? '여섯 조 모두 직접' : `${nm(so.me)}로 컴퓨터와`} 하던 게임 이어하기`, 'go')}</section>` : ''}<section class="stack"><h2>컴퓨터와 하기</h2><p>내가 맡을 조를 고르세요. 나머지 다섯 조는 컴퓨터가 움직여요. 컴퓨터도 자기 조가 들은 소리와 공개된 정보만 보고 둡니다.</p><div class="g3">${[0, 1, 2, 3, 4, 5].map(t => btn('vs:' + t, nm(t), 'go')).join('')}</div></section>
   <section class="stack"><h2>여섯 조 모두 직접</h2><p>한 사람이 여섯 조를 차례대로 움직이며 룰을 시험합니다.</p>${btn('start', '시작', 'go')}</section>
-  <section class="stack"><h2>목표</h2><p>다른 조의 괴생명체를 피해 자료를 모으고, 13라운드부터 A3이나 F1로 탈출하세요. 일반 자료 ${RULES.normal}점, 기밀 자료 ${RULES.secret}점, 포획 ${RULES.capture}점, 탈출은 순서대로 ${RULES.escape.join(', ')}점입니다.</p></section></div></div>`);
+  <section class="stack"><h2>목표</h2><p>다른 조의 괴생명체를 피해 자료를 모으고, 13라운드부터 A3이나 F1로 탈출하세요. 일반 자료 ${RULES.normal}점, 기밀 자료 ${RULES.secret}점, 포획 ${RULES.capture}점, 탈출은 순서대로 ${RULES.escape.join(', ')}점입니다. 게임이 끝나면 플레이 인증 사진을 저장할 수 있어요.</p></section></div></div>`);
   onB = b => b === 'resume' ? start(so) : start(null, b === 'start' ? null : +b.slice(3));
 }
 function render(h) { const f = document.activeElement?.dataset?.b, ls = [...app.querySelectorAll('.list,.log')].map(x => x.scrollTop); app.innerHTML = h; if (f) app.querySelector(`[data-b="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); app.querySelectorAll('.list,.log').forEach((x, i) => { x.scrollTop = ls[i] || 0; }); }
