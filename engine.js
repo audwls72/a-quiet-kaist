@@ -9,7 +9,7 @@ const AQK = (() => {
     drops: 3,                             // 마지막 페이즈(13라운드)를 시작할 때 맵에 떨어지는 기밀 자료 수
     cctv: 1,                              // 조마다 한 판에 CCTV를 쓸 수 있는 횟수. 자기 차례에 액션과 따로 쓰고 소리는 나지 않는다
     autoMoveChance: 0.5,
-    turnSec: r => r <= 8 ? 45 : r <= 12 ? 35 : 25,
+    turnSec: () => 60,
     revealSec: 30,
   };
   const RULES3 = { ...RULES, normal: 2, escape: [10, 8, 6, 5, 4, 3], drops: 0, cctv: 0 };   // 룰 번호 3까지의 값
