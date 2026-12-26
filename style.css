@@ -73,7 +73,13 @@ a.btn{display:block;text-align:center;font-weight:700;color:#1c1512;background:v
 .now{display:block;font-size:14px;line-height:1.4}.now .dim.sm{display:none}
 }
 
-/* 게임 화면의 배경: 안개 낀 밤 캠퍼스. 맵은 꾸미지 않고 바깥만 채운다 */
-body:has(.team,.board)::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(#19141233,#19141233),url(img/night.webp) 50% 100%/cover}
+/* 게임 화면의 배경(sky.js): 페이즈마다 고요한 밤, 짙은 안개, 정전, 붉은 하늘. 맵은 꾸미지 않는다 */
+#sky{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}#sky i{position:absolute;inset:0;background:50% 100%/cover;transition:opacity 3s ease-in-out}
+#sky i[data-k="1"]{background-image:url(img/night-1.webp)}
+#sky i[data-k="2"]{background-image:url(img/night-2.webp)}
+#sky i[data-k="3"]{background-image:url(img/night-3.webp)}
+#sky i[data-k="4"]{background-image:url(img/night-4.webp)}
+#sky::after{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(#19141233,#19141233)}
 .team .pan:not(.p-log):not(.dock),.board .pan{background-color:#28211deb}
-@media(max-width:620px){body:has(.team,.board)::before{background:linear-gradient(#19141226,#19141280 60%,#19141280),url(img/night-m.webp) 50% 100%/cover}}
+@media(max-width:620px){#sky i[data-k="1"]{background-image:url(img/night-m1.webp)}#sky i[data-k="2"]{background-image:url(img/night-m2.webp)}#sky i[data-k="3"]{background-image:url(img/night-m3.webp)}#sky i[data-k="4"]{background-image:url(img/night-m4.webp)}#sky::after{background:linear-gradient(#19141200,#19141259 60%,#19141259)}.team .pan.p-ear:not(.p-log):not(.dock){background-color:#28211d99}}
+@media(prefers-reduced-motion:reduce){#sky i{transition:none}}

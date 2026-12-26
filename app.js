@@ -260,7 +260,7 @@ function drawHome() {
   onB = b => b === 'resume' ? start(so) : start(null, b === 'start' ? null : +b.slice(3));
 }
 function render(h) { const f = document.activeElement?.dataset?.b, ls = [...app.querySelectorAll('.list,.log,.barbox')].map(x => x.scrollTop); app.innerHTML = h; if (f) app.querySelector(`[data-b="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); app.querySelectorAll('.list,.log,.barbox').forEach((x, i) => { x.scrollTop = ls[i] || 0; }); }
-function draw() { if (ZOOM.hold(draw)) return; mode === 'home' ? drawHome() : drawPlay(); }
+function draw() { if (ZOOM.hold(draw)) return; mode === 'home' ? drawHome() : drawPlay(); SKY.set(mode === 'home' ? 0 : H.G.S.k || 1); }
 app.addEventListener('click', ev => { const b = ev.target.closest('[data-b]'), c = ev.target.closest('[data-c]'); if (b) onB?.(b.dataset.b); else if (c) onB?.('c:' + c.dataset.c); });
 draw();
 }
