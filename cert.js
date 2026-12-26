@@ -1,4 +1,4 @@
-// 게임이 끝나면 내려받는 플레이 인증 사진과 기록 파일
+// 게임이 끝나면 내려받는 플레이 결과 사진과 기록 파일
 const CERT = (() => {
 const W = 1080, HT = 1500, HEAD = '"Do Hyeon","IBM Plex Sans KR","Noto Sans CJK KR",sans-serif', BODY = '"IBM Plex Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo",sans-serif';
 const C = { bg: '#191412', pan: '#28211d', ink: '#f6eee1', dim: '#bcae9d', line: '#54473c', red: '#ff5a3c', me: '#86dcee' };
@@ -12,13 +12,13 @@ const late = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new 
 
 // d: name, title, win, mode, rows[{rank,team,bag,cap,esc,sum,me}], facts[[이름, 값]], code, map(SVG 문자열)
 async function draw(d) {
-  const all = JSON.stringify([d.name, d.title, d.mode, d.rows, d.facts]) + '플레이 인증게임 번호순위조자료포획탈출총점A Quiet KAIST';
+  const all = JSON.stringify([d.name, d.title, d.mode, d.rows, d.facts]) + '플레이 결과게임 번호순위조자료포획탈출총점A Quiet KAIST';
   if (document.fonts) await late(Promise.all([document.fonts.load('40px "Do Hyeon"', all), document.fonts.load('400 30px "IBM Plex Sans KR"', all), document.fonts.load('700 30px "IBM Plex Sans KR"', all)]), 3000);
   const art = await late(picture('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.map)), 3000);
   const cv = document.createElement('canvas'); cv.width = W; cv.height = HT; const g = cv.getContext('2d');
   const text = (s, x, y, size, o = {}) => { g.textAlign = o.a || 'left'; g.fillStyle = o.c || C.ink; const f = z => { g.font = `${o.w || 400} ${z}px ${o.h ? HEAD : BODY}`; }; f(size); while (o.max && size > 16 && g.measureText(s).width > o.max) f(--size); g.fillText(s, x, y); };
   g.fillStyle = C.bg; g.fillRect(0, 0, W, HT); g.fillStyle = C.red; g.fillRect(0, 0, W, 14);
-  text('A Quiet KAIST', 60, 104, 58, { h: 1 }); text('플레이 인증', W - 60, 104, 44, { h: 1, a: 'right', c: C.red });
+  text('A Quiet KAIST', 60, 104, 58, { h: 1 }); text('플레이 결과', W - 60, 104, 44, { h: 1, a: 'right', c: C.red });
   text(d.name || '이름 없음', 60, 214, 76, { h: 1, c: d.name ? C.me : C.dim, max: 560 }); text(d.title, W - 60, 214, 76, { h: 1, a: 'right', max: 380 });
   text(d.mode, 60, 264, 28, { c: C.dim });
   d.facts.forEach(([k, v], i) => { const x = 60 + i % 2 * 490, y = 322 + Math.floor(i / 2) * 50; text(k, x, y, 28, { c: C.dim }); text(v, x + 160, y, 30, { w: 700, max: 300 }); });

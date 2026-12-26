@@ -150,10 +150,10 @@ function drawPlay() {
   for (const d of app.querySelectorAll('details')) d.open = wasOpen.includes(d.id);
   onB = hostB; if (S.stage === 'end') makeCert();
 }
-// ── 플레이 인증 ──
+// ── 플레이 결과 ──
 let cert = null, certN = 0, certT = 0;      // cert: 다 그려진 사진 파일. 공유 창은 누른 즉시 열어야 해서 미리 만들어 둔다
-const certPanel = () => `<section class="pan stack"><h2>플레이 인증</h2><label class="stack" style="gap:6px">이름<input id="cname" maxlength="20" autocomplete="name" placeholder="이름을 적으면 사진에 들어가요" value="${e(myName.get() || '')}"></label>
-  <img id="cimg" class="cert" alt="플레이 인증 사진" hidden><p id="cmsg" class="sm dim" role="status">사진을 만들고 있어요.</p>${btn('csave', '인증 사진 저장', 'go', 'disabled')}${btn('cshare', '사진 공유하기', '', 'hidden')}${btn('clog', '게임 로그 저장', 'sub')}</section>`;
+const certPanel = () => `<section class="pan stack"><h2>플레이 결과</h2><label class="stack" style="gap:6px">이름<input id="cname" maxlength="20" autocomplete="name" placeholder="이름을 적으면 사진에 들어가요" value="${e(myName.get() || '')}"></label>
+  <img id="cimg" class="cert" alt="플레이 결과 사진" hidden><p id="cmsg" class="sm dim" role="status">사진을 만들고 있어요.</p>${btn('csave', '결과 사진 저장', 'go', 'disabled')}${btn('cshare', '사진 공유하기', '', 'hidden')}${btn('clog', '게임 로그 저장', 'sub')}</section>`;
 function certData() {
   const S = H.G.S, mine = H.me === null ? null : S.rank.find(x => x.t === H.me), edits = H.log.filter(x => !x[0]).length, css = getComputedStyle(document.documentElement);
   const svg = map({ k: S.k, all: { T: S.T, items: S.items }, allM: 1, mz: -1, mt: H.me ?? undefined, me: mine && !S.T[H.me].esc ? { R: S.T[H.me].R, M: S.T[H.me].M } : null }).replace(/^<div[^>]*>|<\/div>$/g, '').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="1396" height="878" font-family="sans-serif" ').replace(/var\((--\w+)\)/g, (_, k) => css.getPropertyValue(k).trim());
@@ -161,7 +161,7 @@ function certData() {
     rows: S.rank.map(q => ({ rank: q.rank, team: nm(q.t), bag: q.bag, cap: fmt(q.cap), esc: q.e, sum: fmt(q.s), me: q.t === H.me })),
     facts: [['끝낸 시각', H.fin ? CERT.when(H.fin) : '기록 없음'], ['플레이 시간', CERT.span(H.rt.end || 0)], ['진행', `${S.r}라운드까지`], ['직접 선택', `${H.log.filter(x => x[0] && !x[2]).length}번`], ...(edits ? [['관리자 수정', `${edits}번`]] : [])], code: CERT.code(H.seed, H.log), map: svg };
 }
-const certFile = (d, ext) => `AQuietKAIST_${d.name.replace(/[^\p{L}\p{N}]+/gu, '_') || '이름없음'}_${d.code}.${ext}`;
+const certFile = (d, ext) => `AQuietKAIST_플레이결과_${d.name.replace(/[^\p{L}\p{N}]+/gu, '_') || '이름없음'}_${d.code}.${ext}`;
 async function makeCert() {
   const n = ++certN, d = certData(), q = i => document.getElementById(i), b = k => app.querySelector(`[data-b=${k}]`); cert = null; b('csave').disabled = true;
   try {
@@ -236,9 +236,9 @@ function hostB(b) {
 function drawHome() {
   const so = store.get(), win = (x, y, n, m, w = 26, h = 30) => Array.from({ length: n * m }, (_, i) => `<rect x="${x + i % n * (w + 14)}" y="${y + Math.floor(i / n) * (h + 18)}" width="${w}" height="${h}" fill="${i === 9 ? '#ffd9a0' : '#1b1614'}"/>`).join('');
   render(`<div class="home"><div class="art"><svg viewBox="0 0 1200 460" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="1200" height="460" fill="#15100e"/><circle cx="930" cy="96" r="46" fill="#efe3cc"/><circle cx="950" cy="84" r="42" fill="#15100e"/><path d="M0 250H140V200H330V260H520V230H700V280H1200V460H0Z" fill="#211a17"/><path d="M560 120H900V460H560Z" fill="#2b221e"/><path d="M860 120H900V460H860Z" fill="#231b18"/>${win(590, 150, 6, 5)}<path d="M0 400Q300 376 620 398T1200 388V460H0Z" fill="#3a2e27"/><path d="M496 392L830 326V430Z" fill="#ffe7b8" opacity=".22"/>${person(470, 386, '#86dcee', 1.5)}${beast(1010, 352, '#ff5a3c', '', 2.7)}</svg><h1>A Quiet<br>KAIST</h1></div>
-  <div class="in">${CERT.kakao ? `<section class="stack w"><h2>다른 브라우저로 열어 주세요</h2><p>카카오톡 안에서는 인증 사진이 저장되지 않을 수 있어요. 시작하기 전에 아래 버튼을 누르거나, 카카오톡 메뉴에서 다른 브라우저로 열기를 고르세요.</p><a class="btn" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">다른 브라우저로 열기</a></section>` : ''}${so?.log?.length ? `<section class="stack w"><h2>하던 게임</h2>${btn('resume', `${so.me == null ? '여섯 조 모두 직접' : `${nm(so.me)}로 컴퓨터와`} 하던 게임 이어하기`, 'go')}</section>` : ''}<section class="stack"><h2>컴퓨터와 하기</h2><p>내가 맡을 조를 고르세요. 나머지 다섯 조는 컴퓨터가 움직여요. 컴퓨터도 자기 조가 들은 소리와 공개된 정보만 보고 둡니다.</p><div class="g3">${[0, 1, 2, 3, 4, 5].map(t => btn('vs:' + t, nm(t), 'go')).join('')}</div></section>
+  <div class="in">${CERT.kakao ? `<section class="stack w"><h2>다른 브라우저로 열어 주세요</h2><p>카카오톡 안에서는 결과 사진이 저장되지 않을 수 있어요. 시작하기 전에 아래 버튼을 누르거나, 카카오톡 메뉴에서 다른 브라우저로 열기를 고르세요.</p><a class="btn" href="kakaotalk://web/openExternal?url=${encodeURIComponent(location.href)}">다른 브라우저로 열기</a></section>` : ''}${so?.log?.length ? `<section class="stack w"><h2>하던 게임</h2>${btn('resume', `${so.me == null ? '여섯 조 모두 직접' : `${nm(so.me)}로 컴퓨터와`} 하던 게임 이어하기`, 'go')}</section>` : ''}<section class="stack"><h2>컴퓨터와 하기</h2><p>내가 맡을 조를 고르세요. 나머지 다섯 조는 컴퓨터가 움직여요. 컴퓨터도 자기 조가 들은 소리와 공개된 정보만 보고 둡니다.</p><div class="g3">${[0, 1, 2, 3, 4, 5].map(t => btn('vs:' + t, nm(t), 'go')).join('')}</div></section>
   <section class="stack"><h2>여섯 조 모두 직접</h2><p>한 사람이 여섯 조를 차례대로 움직이며 룰을 시험합니다.</p>${btn('start', '시작', 'go')}</section>
-  <section class="stack"><h2>목표</h2><p>다른 조의 괴생명체를 피해 자료를 모으고, 13라운드부터 A3이나 F1로 탈출하세요. 일반 자료 ${RULES.normal}점, 기밀 자료 ${RULES.secret}점, 포획 ${RULES.capture}점, 탈출은 순서대로 ${RULES.escape.join(', ')}점입니다. 게임이 끝나면 플레이 인증 사진을 저장할 수 있어요.</p></section></div></div>`);
+  <section class="stack"><h2>목표</h2><p>다른 조의 괴생명체를 피해 자료를 모으고, 13라운드부터 A3이나 F1로 탈출하세요. 일반 자료 ${RULES.normal}점, 기밀 자료 ${RULES.secret}점, 포획 ${RULES.capture}점, 탈출은 순서대로 ${RULES.escape.join(', ')}점입니다. 게임이 끝나면 플레이 결과 사진을 저장할 수 있어요.</p></section></div></div>`);
   onB = b => b === 'resume' ? start(so) : start(null, b === 'start' ? null : +b.slice(3));
 }
 function render(h) { const f = document.activeElement?.dataset?.b, ls = [...app.querySelectorAll('.list,.log')].map(x => x.scrollTop); app.innerHTML = h; if (f) app.querySelector(`[data-b="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); app.querySelectorAll('.list,.log').forEach((x, i) => { x.scrollTop = ls[i] || 0; }); }
